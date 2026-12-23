@@ -140,6 +140,9 @@ export function searchRestaurants(
   effective_diet: string;
   excluded_allergens: string[];
   count: number;
+  total_matching: number;
+  offset: number;
+  has_more: boolean;
   restaurants: RestaurantSearchResult[];
   notice?: string;
 } {
@@ -155,6 +158,9 @@ export function searchRestaurants(
       effective_diet: strictDiet,
       excluded_allergens: mergedAllergens,
       count: 0,
+      total_matching: 0,
+      offset: input.offset ?? 0,
+      has_more: false,
       restaurants: [],
       notice: `We currently serve only: Bengaluru, Chennai, Delhi, Hyderabad, Mumbai, Pune. "${requestedCityRaw}" is not available.`,
     };
@@ -279,13 +285,19 @@ export function searchRestaurants(
     return (a.min_eta_minutes ?? 999) - (b.min_eta_minutes ?? 999);
   });
 
-  const limited = results.slice(0, input.limit ?? 10);
+  const offset = input.offset ?? 0;
+  const limit = input.limit ?? 10;
+  const totalMatching = results.length;
+  const paged = results.slice(offset, offset + limit);
   const response: {
     city: string;
     city_available: boolean;
     effective_diet: string;
     excluded_allergens: string[];
     count: number;
+    total_matching: number;
+    offset: number;
+    has_more: boolean;
     restaurants: RestaurantSearchResult[];
     notice?: string;
   } = {
@@ -293,11 +305,14 @@ export function searchRestaurants(
     city_available: true,
     effective_diet: strictDiet,
     excluded_allergens: mergedAllergens,
-    count: limited.length,
-    restaurants: limited,
+    count: paged.length,
+    total_matching: totalMatching,
+    offset,
+    has_more: offset + paged.length < totalMatching,
+    restaurants: paged,
   };
 
-  if (limited.length === 0) {
+  if (paged.length === 0) {
     response.notice =
       'No open restaurants matched all constraints (city, diet, allergens, price, spice, ETA). Consider broadening price/ETA/cuisine without relaxing dietary/allergen safety.';
   }
@@ -327,6 +342,9 @@ export function getMenu(
   effective_diet: string;
   excluded_allergens: string[];
   dishes: SafeDishView[];
+  total_dishes: number;
+  offset: number;
+  has_more: boolean;
   filtered_out_count: number;
 } {
   const rest = getRestaurantById(db, input.restaurant_id);
@@ -385,6 +403,10 @@ export function getMenu(
   }
 
   const sanitized = sanitizeUntrustedText(rest.description);
+  const offset = input.offset ?? 0;
+  const limit = input.limit ?? 25;
+  const totalDishes = dishes.length;
+  const pagedDishes = dishes.slice(offset, offset + limit);
   return {
     restaurant: {
       id: rest.id,
@@ -403,7 +425,10 @@ export function getMenu(
     },
     effective_diet: strictDiet,
     excluded_allergens: mergedAllergens,
-    dishes,
+    dishes: pagedDishes,
+    total_dishes: totalDishes,
+    offset,
+    has_more: offset + pagedDishes.length < totalDishes,
     filtered_out_count: filteredOutCount,
   };
 }

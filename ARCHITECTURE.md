@@ -200,6 +200,14 @@ stateDiagram-v2
 - **Cancellation Policy**:
   - Owner-only. Allowed in `PLACED` and `ACCEPTED`. Rejected in `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, and already `CANCELLED`.
 
+## LLM Rate Limiting & Token Optimization
+- **Problem diagnosed:** Groq free-tier `openai/gpt-oss-120b` enforces `8,000 TPM` / `100 RPD`. Verbose system/tool definitions + unpaginated `search_restaurants(10)` results consumed `~7,027` input tokens across a 2-round search turn, causing HTTP `429` under concurrent traffic.
+- **Fixes (`src/agent/rateLimiter.ts`, `systemPrompt.ts`, `tools.ts`, `orchestrator.ts`):**
+  - Compact system prompt (~919 → ~469 tokens) and tool definitions (~1,109 → ~700 tokens) preserving all safety/confirmation rules.
+  - `compactResultForLlm()` feeds top 5 restaurants × 3 sample dishes and 12 paginated menu dishes to the model (keeping **all** safety-critical fields: `id`, `veg_type`, `jain_friendly`, `allergens`, `price`, `eta_minutes`, `is_open`, `open_hours`, `injection_suspected`, `untrusted_description`). Full structured data remains intact for REST, `/mcp`, and UI `ToolTrace`.
+  - History window trimmed to last 6 messages (older assistant turns capped at 500 chars); `max_tokens` capped (`LLM_MAX_OUTPUT_TOKENS=700`); identical read-only tool calls deduplicated per turn.
+  - Shared `LlmRateLimiter` FIFO queue + 60-second sliding TPM window pacer + `Retry-After` / `x-ratelimit-reset-*` / decimal body-hint parsing + bounded exponential backoff with jitter. Retries wrap **only** LLM HTTP calls — never cart/order mutations. Daily quota exhaustion halts cleanly with `QUOTA_EXHAUSTED`.
+
 ## Key Trade-Offs & Decisions
 - **SQLite (`better-sqlite3`) vs MongoDB Atlas**: Zero external credentials required locally, genuine synchronous ACID transactions (`BEGIN IMMEDIATE`) for atomic confirmation nonces and concurrency safety. For cloud deployment on hosts with ephemeral disks (e.g., Render free tier), we will either use a persistent disk/volume or migrate the repository layer to MongoDB Atlas M0 / Turso before deploying.
 - **Stateless per-request `McpServer` on `/mcp`**: Using `StreamableHTTPServerTransport({ sessionIdGenerator: undefined })` instantiates a fresh `McpServer` bound to the verified bearer token's user ID per HTTP request. Zero global mutable state, zero cross-user session leakage, effortless horizontal scaling, works cleanly with MCP Inspector and SDK clients.

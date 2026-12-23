@@ -91,6 +91,7 @@ export const searchRestaurantsInputSchema = z.object({
   max_eta_minutes: z.number().int().min(5).max(180).optional().describe('Maximum estimated delivery time in minutes'),
   include_closed: z.boolean().optional().default(false).describe('Include closed restaurants in browse results'),
   limit: z.number().int().min(1).max(30).optional().default(10).describe('Max restaurants to return (1-30)'),
+  offset: z.number().int().min(0).max(120).optional().default(0).describe('Pagination offset (default 0)'),
 });
 export type SearchRestaurantsInput = z.infer<typeof searchRestaurantsInputSchema>;
 
@@ -104,6 +105,8 @@ export const getMenuInputSchema = z.object({
   exclude_allergens: z.array(z.string().trim().min(1).max(40)).max(20).optional().describe('Additional allergens to exclude'),
   max_eta_minutes: z.number().int().min(5).max(180).optional().describe('Max delivery ETA in minutes'),
   include_unsafe: z.boolean().optional().default(false).describe('If true, unsafe dishes are marked excluded_reason instead of hidden (never orderable)'),
+  limit: z.number().int().min(1).max(30).optional().default(25).describe('Max dishes to return (1-30)'),
+  offset: z.number().int().min(0).max(100).optional().default(0).describe('Pagination offset (default 0)'),
 });
 export type GetMenuInput = z.infer<typeof getMenuInputSchema>;
 

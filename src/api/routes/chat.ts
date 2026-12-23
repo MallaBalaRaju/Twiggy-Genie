@@ -89,11 +89,17 @@ export function createChatRouter(db: AppDb): Router {
       });
     } catch (err) {
       const payload = isAppError(err)
-        ? { code: err.code, message: err.message }
+        ? {
+            code: err.code,
+            message: err.message,
+            ...(err.details !== undefined ? { details: err.details } : {}),
+          }
         : {
             code: 'AGENT_ERROR',
-            message: err instanceof Error ? err.message : 'Agent request failed.',
+            message: 'Genie hit an unexpected issue while replying. Please try again in a moment.',
           };
+      // Log only error class/code server-side — never raw auth tokens, API keys, or user prompts
+      console.error('[chat] Agent error:', isAppError(err) ? err.code : err instanceof Error ? err.name : 'UnknownError');
       writeEvent('error', payload);
     } finally {
       if (!res.writableEnded) {

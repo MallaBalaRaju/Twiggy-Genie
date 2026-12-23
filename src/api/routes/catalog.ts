@@ -46,6 +46,7 @@ export function createCatalogRouter(db: AppDb): Router {
         max_eta_minutes: q.max_eta_minutes !== undefined ? Number(q.max_eta_minutes) : undefined,
         include_closed: q.include_closed === 'true',
         limit: q.limit !== undefined ? Number(q.limit) : undefined,
+        offset: q.offset !== undefined ? Number(q.offset) : undefined,
       });
       if (!parsed.success) {
         throw new AppError('VALIDATION_ERROR', 'Invalid search filters.', 400, parsed.error.flatten());
@@ -74,6 +75,8 @@ export function createCatalogRouter(db: AppDb): Router {
         exclude_allergens: excludeAllergens,
         max_eta_minutes: q.max_eta_minutes !== undefined ? Number(q.max_eta_minutes) : undefined,
         include_unsafe: q.include_unsafe === 'true',
+        limit: q.limit !== undefined ? Number(q.limit) : undefined,
+        offset: q.offset !== undefined ? Number(q.offset) : undefined,
       });
       if (!parsed.success) {
         throw new AppError('VALIDATION_ERROR', 'Invalid menu request.', 400, parsed.error.flatten());

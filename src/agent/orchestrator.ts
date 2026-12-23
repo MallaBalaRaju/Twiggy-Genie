@@ -21,6 +21,16 @@ export interface ToolTraceEntry {
 
 export type AgentEvent =
   | { type: 'session'; data: { session_id: string } }
+  | {
+      type: 'status';
+      data: {
+        phase: 'rate_limit' | 'tpm_window' | 'queue_pace';
+        attempt: number;
+        max_attempts: number;
+        wait_seconds: number;
+        message: string;
+      };
+    }
   | { type: 'tool_call'; data: { id: string; name: string; args: Record<string, unknown> } }
   | { type: 'tool_result'; data: ToolTraceEntry }
   | { type: 'delta'; data: { text: string } }
@@ -41,7 +51,10 @@ export type AgentEvent =
       };
     };
 
-const MAX_TOOL_ROUNDS = 8;
+const MAX_TOOL_ROUNDS = 6;
+const MAX_HISTORY_MESSAGES = 6;
+const MAX_OLD_ASSISTANT_CHARS = 500;
+const READ_ONLY_TOOLS = new Set(['search_restaurants', 'get_menu', 'view_cart', 'track_order']);
 
 const NEGATIVE_OR_AMBIGUOUS = /\b(no|nope|don'?t|do not|cancel|stop|wait|hold on|maybe|later|not now|nah|never|change|swap|remove|instead|make it)\b/i;
 const AFFIRMATIVE_CONFIRM = /\b(yes|confirm|confirmed|go ahead|place (the )?order|proceed|looks good|approve|approved|ok|okay|sure|yep|yeah|please order|do it)\b/i;
@@ -169,10 +182,15 @@ export async function runAgentTurn(params: {
   const prefs = getUserPreferences(db, user);
   const systemPrompt = buildSystemPrompt(user, prefs, hasPriorPendingPreview);
 
-  const llmMessages: LlmMessage[] = history.slice(-16).map((m) => ({
-    role: m.role,
-    text: m.content,
-  }));
+  // Keep only recent conversation context; never truncate active confirmation IDs or current user turn
+  const llmMessages: LlmMessage[] = history.slice(-MAX_HISTORY_MESSAGES).map((m, idx, arr) => {
+    const isLatestAssistant = m.role === 'assistant' && idx === arr.length - 1;
+    const trimmedContent =
+      m.role === 'assistant' && !isLatestAssistant && m.content.length > MAX_OLD_ASSISTANT_CHARS
+        ? `${m.content.slice(0, MAX_OLD_ASSISTANT_CHARS)}…`
+        : m.content;
+    return { role: m.role, text: trimmedContent };
+  });
   llmMessages.push({ role: 'user', text: message });
 
   // Persist user message immediately
@@ -182,6 +200,7 @@ export async function runAgentTurn(params: {
   ).run(sessionId, 'user', message, nowIso);
 
   const toolTrace: ToolTraceEntry[] = [];
+  const readOnlyCache = new Map<string, ReturnType<typeof executeAgentTool>>();
   let totalInputTokens = 0;
   let totalOutputTokens = 0;
   let finalReply = '';
@@ -193,6 +212,18 @@ export async function runAgentTurn(params: {
       tools: AGENT_TOOL_DEFINITIONS,
       onTextDelta: (chunk) => {
         onEvent?.({ type: 'delta', data: { text: chunk } });
+      },
+      onRetryWait: (info) => {
+        onEvent?.({
+          type: 'status',
+          data: {
+            phase: info.reason,
+            attempt: info.attempt,
+            max_attempts: info.maxAttempts,
+            wait_seconds: Math.max(1, Math.ceil(info.waitMs / 1000)),
+            message: info.message,
+          },
+        });
       },
     });
 
@@ -214,7 +245,23 @@ export async function runAgentTurn(params: {
     for (const tc of result.toolCalls) {
       onEvent?.({ type: 'tool_call', data: { id: tc.id, name: tc.name, args: tc.args } });
       const t0 = Date.now();
-      const outcome = executeAgentTool(db, user, tc.name, tc.args, guard);
+      const cacheKey = READ_ONLY_TOOLS.has(tc.name)
+        ? `${tc.name}:${JSON.stringify(Object.keys(tc.args ?? {}).sort().reduce<Record<string, unknown>>((acc, k) => { acc[k] = tc.args[k]; return acc; }, {}))}`
+        : null;
+
+      let outcome: ReturnType<typeof executeAgentTool>;
+      if (cacheKey && readOnlyCache.has(cacheKey)) {
+        outcome = readOnlyCache.get(cacheKey)!;
+      } else {
+        outcome = executeAgentTool(db, user, tc.name, tc.args, guard);
+        if (cacheKey && outcome.ok) {
+          readOnlyCache.set(cacheKey, outcome);
+        }
+        // Any cart/order mutation invalidates cached view_cart snapshot
+        if (!READ_ONLY_TOOLS.has(tc.name)) {
+          readOnlyCache.clear();
+        }
+      }
       const durationMs = Date.now() - t0;
 
       const traceItem: ToolTraceEntry = {
@@ -245,11 +292,12 @@ export async function runAgentTurn(params: {
         onEvent?.({ type: 'order_update', data: outcome.data });
       }
 
+      // Feed compact safety-preserving result to the LLM while UI/trace keeps full structured result
       llmMessages.push({
         role: 'tool',
         toolCallId: tc.id,
         toolName: tc.name,
-        toolResult: outcome.data,
+        toolResult: outcome.llmData,
       });
     }
 
