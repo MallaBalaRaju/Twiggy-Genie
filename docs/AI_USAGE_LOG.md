@@ -7,5 +7,6 @@ AI Implementation Partner: Antigravity (Gemini Helium High).
 |---|---|---|---|
 | 2026-12-23 | Dataset Audit & Planning | Downloaded and inspected `twiggy_genie_v1.zip` (120 restaurants, 3,000 dishes, 40 intents), documented schema discrepancies, 9 closed restaurants, 12 overnight restaurants, and 8 prompt-injection descriptions. Drafted `ARCHITECTURE.md`, `docs/CHECKLIST.md`, and `.env.example`. | Pending entrant review |
 | 2026-12-24 | Milestone 1 (Core API & Tests) | Scaffolded TypeScript/Vite project, SQLite schema & idempotent seeder (120/3,000), bcrypt/JWT auth, `/api/eval/token`, shared guardrails (diet, allergens, aliases, unknown caution, open hours, >₹2,000, injection scrubbing), geo/ETA, cart, atomic confirmation state machine, order simulator, REST routes, and 24 passing Vitest tests. | Pending entrant review |
+| 2026-12-24 | Milestone 2 (MCP Server & Proof) | Implemented stateless Streamable HTTP `/mcp` using `@modelcontextprotocol/sdk` (`registerTool` + `StreamableHTTPServerTransport`), per-request bearer-bound isolation, exact 8 required tools + `update_cart_item`/`remove_cart_item`, `tests/mcp.test.ts` (27/27 passing), and `scripts/smoke-mcp.ts` verified live on localhost. | Pending entrant review |
 
 *Note: Updated honestly at each milestone. No fabricated metrics, tests, or commit history.*

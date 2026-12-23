@@ -10,6 +10,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createCatalogRouter } from './routes/catalog.js';
 import { createCartRouter } from './routes/cart.js';
 import { createOrdersRouter } from './routes/orders.js';
+import { mountMcpEndpoint } from '../mcp/server.js';
 import { isAppError } from '../domain/errors.js';
 
 export interface AppOptions {
@@ -73,7 +74,10 @@ export function createApp(db: AppDb, options?: AppOptions): Express {
   app.use('/api/cart', createCartRouter(db));
   app.use('/api/orders', createOrdersRouter(db));
 
-  // Optional extension hook (used for /mcp in M2 and /api/chat in M3)
+  // Streamable HTTP MCP endpoint (/mcp) with per-request bearer isolation
+  mountMcpEndpoint(app, db);
+
+  // Optional extension hook (used for /api/chat in M3)
   options?.mountExtra?.(app, db);
 
   // Serve built frontend SPA when available
