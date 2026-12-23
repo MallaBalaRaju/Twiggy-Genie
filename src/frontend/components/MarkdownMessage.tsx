@@ -4,23 +4,55 @@ import remarkGfm from 'remark-gfm';
 
 interface Props {
   content: string;
+  /** Strips GFM tables when structured restaurant cards already present the data. */
+  stripTables?: boolean;
+}
+
+/** Removes GFM pipe-table blocks cleanly while keeping surrounding natural prose intact. */
+export function stripMarkdownTables(md: string): string {
+  const lines = md.split('\n');
+  const kept: string[] = [];
+  let inTable = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    const looksLikeTableRow = /^\|.*\|$/.test(trimmed) || (trimmed.includes('|') && /^\s*[:\-|\s]+\s*$/.test(trimmed));
+    const nextIsSeparator =
+      i + 1 < lines.length &&
+      /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(lines[i + 1].trim());
+
+    if (!inTable && looksLikeTableRow && nextIsSeparator) {
+      inTable = true;
+      continue;
+    }
+    if (inTable) {
+      if (looksLikeTableRow && trimmed.length > 0) {
+        continue;
+      }
+      inTable = false;
+      if (trimmed === '') continue;
+    }
+    kept.push(lines[i]);
+  }
+  return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /**
  * Safely renders assistant Markdown (GFM tables, bold, lists, inline code)
  * with raw HTML disabled (`skipHtml` + no `rehype-raw`) to prevent XSS.
  */
-export function MarkdownMessage({ content }: Props) {
+export function MarkdownMessage({ content, stripTables = false }: Props) {
+  const rendered = stripTables ? stripMarkdownTables(content) : content;
+  if (!rendered) return null;
+
   return (
-    <div className="text-sm leading-relaxed text-ink space-y-2 break-words">
+    <div className="text-[14.5px] leading-[1.6] text-ink space-y-2 break-words">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         skipHtml
         components={{
-          p: ({ children }) => <p className="leading-relaxed last:mb-0">{children}</p>,
-          strong: ({ children }) => (
-            <strong className="font-semibold text-ink">{children}</strong>
-          ),
+          p: ({ children }) => <p className="leading-[1.6] last:mb-0">{children}</p>,
+          strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
           em: ({ children }) => <em className="italic">{children}</em>,
           h1: ({ children }) => (
             <h3 className="text-base font-bold text-ink mt-3 first:mt-0">{children}</h3>
@@ -63,7 +95,7 @@ export function MarkdownMessage({ content }: Props) {
           pre: ({ children }) => <pre className="my-2 overflow-x-auto">{children}</pre>,
           table: ({ children }) => (
             <div className="my-2.5 overflow-x-auto rounded-xl border border-stone-line bg-white">
-              <table className="w-full min-w-[360px] text-left border-collapse text-xs">
+              <table className="w-full min-w-[340px] text-left border-collapse text-xs">
                 {children}
               </table>
             </div>
@@ -90,7 +122,7 @@ export function MarkdownMessage({ content }: Props) {
           hr: () => <hr className="border-stone-line my-3" />,
         }}
       >
-        {content}
+        {rendered}
       </ReactMarkdown>
     </div>
   );

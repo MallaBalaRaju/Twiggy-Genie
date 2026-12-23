@@ -11,6 +11,7 @@ import {
   Package,
   AlertCircle,
   X,
+  Activity,
 } from 'lucide-react';
 import {
   api,
@@ -30,7 +31,7 @@ import { AuthModal } from './components/AuthModal';
 import { ProfileDrawer } from './components/ProfileDrawer';
 import { ToolTrace } from './components/ToolTrace';
 import { MarkdownMessage } from './components/MarkdownMessage';
-import { RestaurantCards } from './components/RestaurantCards';
+import { RestaurantCards, extractRestaurantsFromTrace } from './components/RestaurantCards';
 import { RestaurantMenuDrawer } from './components/RestaurantMenuDrawer';
 import { CartPanel } from './components/CartPanel';
 import { OrdersPanel } from './components/OrdersPanel';
@@ -65,6 +66,7 @@ export function App() {
   const [mobileView, setMobileView] = useState<'chat' | 'side'>('chat');
   const [profileOpen, setProfileOpen] = useState(false);
   const [menuRestaurantId, setMenuRestaurantId] = useState<string | null>(null);
+  const [showEvalTrace, setShowEvalTrace] = useState(false);
 
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -268,6 +270,21 @@ export function App() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => setShowEvalTrace((v) => !v)}
+            aria-pressed={showEvalTrace}
+            title="Toggle sanitized evaluator trace (tool name, status, latency only)"
+            className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spice/40 ${
+              showEvalTrace
+                ? 'bg-spice-soft border-spice/40 text-spice-dark'
+                : 'bg-white border-stone-line text-ink-muted hover:text-ink hover:bg-cream'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+            Eval Trace
+          </button>
+
+          <button
+            type="button"
             onClick={() => setProfileOpen(true)}
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-cream hover:bg-cream-deep border border-stone-line text-xs font-medium"
           >
@@ -278,7 +295,7 @@ export function App() {
             </span>
             {profile.allergens.length > 0 && (
               <span className="hidden md:inline px-1.5 py-0.5 rounded-md bg-red-50 text-red-700 text-[11px] font-medium">
-                No {profile.allergens.join(', ')}
+                No {Array.from(new Set(profile.allergens.map((a) => a.trim().toLowerCase().replace(/_/g, ' ')))).join(', ')}
               </span>
             )}
             <span className="font-mono text-[11px] text-ink-muted">₹{profile.default_budget}</span>
@@ -324,7 +341,19 @@ export function App() {
               onClick={startNewChat}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-spice-soft text-spice-dark text-xs font-semibold shrink-0 hover:bg-spice/15"
             >
-              <MessageSquarePlus className="w-3.5 h-3.5" /> New
+              <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" /> New
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowEvalTrace((v) => !v)}
+              aria-pressed={showEvalTrace}
+              className={`sm:hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold shrink-0 border ${
+                showEvalTrace
+                  ? 'bg-spice-soft border-spice/40 text-spice-dark'
+                  : 'bg-white border-stone-line text-ink-muted'
+              }`}
+            >
+              <Activity className="w-3 h-3" aria-hidden="true" /> Trace
             </button>
             {sessions.slice(0, 6).map((s) => (
               <button
@@ -371,37 +400,41 @@ export function App() {
               </div>
             ) : (
               <div className="max-w-3xl mx-auto space-y-4">
-                {messages.map((m, idx) => (
-                  <div key={idx} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                    <div
-                      className={`rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                        m.role === 'user'
-                          ? 'max-w-[85%] bg-[#1F1A17] text-white shadow-xs'
-                          : 'w-full max-w-[96%] bg-white border border-stone-line text-ink shadow-xs'
-                      }`}
-                    >
-                      {m.role === 'user' ? (
-                        <div className="whitespace-pre-wrap">{m.content}</div>
-                      ) : m.content ? (
-                        <MarkdownMessage content={m.content} />
-                      ) : m.streaming ? (
-                        <div className="flex items-center gap-2 text-ink-muted text-xs py-1" aria-live="polite">
-                          <Sparkles className="w-3.5 h-3.5 text-spice animate-pulse" />
-                          <span>Checking live restaurants and safety rules...</span>
-                        </div>
-                      ) : null}
-                      {m.role === 'assistant' && m.tool_trace.length > 0 && (
-                        <>
-                          <RestaurantCards
-                            trace={m.tool_trace}
-                            onExploreMenu={(rid) => setMenuRestaurantId(rid)}
-                          />
-                          <ToolTrace trace={m.tool_trace} />
-                        </>
-                      )}
+                {messages.map((m, idx) => {
+                  const hasCards =
+                    m.role === 'assistant' && extractRestaurantsFromTrace(m.tool_trace).length > 0;
+                  return (
+                    <div key={idx} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                      <div
+                        className={`rounded-2xl px-4 py-3.5 text-sm leading-relaxed ${
+                          m.role === 'user'
+                            ? 'max-w-[85%] bg-[#1F1A17] text-white shadow-xs'
+                            : 'w-full max-w-[98%] bg-white border border-stone-line text-ink shadow-[0_1px_3px_rgba(28,25,23,0.04)]'
+                        }`}
+                      >
+                        {m.role === 'user' ? (
+                          <div className="whitespace-pre-wrap">{m.content}</div>
+                        ) : m.content ? (
+                          <MarkdownMessage content={m.content} stripTables={hasCards} />
+                        ) : m.streaming ? (
+                          <div className="flex items-center gap-2 text-ink-muted text-xs py-1" aria-live="polite">
+                            <Sparkles className="w-3.5 h-3.5 text-spice animate-pulse" aria-hidden="true" />
+                            <span>Checking live restaurants and safety rules...</span>
+                          </div>
+                        ) : null}
+                        {m.role === 'assistant' && m.tool_trace.length > 0 && (
+                          <>
+                            <RestaurantCards
+                              trace={m.tool_trace}
+                              onExploreMenu={(rid) => setMenuRestaurantId(rid)}
+                            />
+                            {showEvalTrace && <ToolTrace trace={m.tool_trace} />}
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 <div ref={scrollEndRef} />
               </div>
             )}

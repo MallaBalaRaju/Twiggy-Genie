@@ -134,6 +134,7 @@ export interface RestaurantSearchItem {
   open_hours: string;
   is_open: boolean;
   open_now: boolean;
+  price_band?: number;
   distance_km: number;
   travel_minutes: number;
   min_eta_minutes: number | null;
