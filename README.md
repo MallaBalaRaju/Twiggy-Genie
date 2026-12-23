@@ -136,14 +136,21 @@ npm run eval          # M6 live-LLM eval against all 40 official intents (resuma
   - React/Vite Genie UI (Quick Sandbox/Auth, Profile Drawer, Streaming Chat with safe GFM Markdown via `react-markdown` + `remark-gfm` (`skipHtml`, no raw HTML), structured `RestaurantCards` from verified `search_restaurants` trace, paginated `RestaurantMenuDrawer`, Tool Trace, Live Cart, G3 SSE Order Tracker, G2 Order Memory, paginated Explore tab)
   - Automated test suite: **8 test files, 40/40 tests passing**
 - **In Progress / Pending User Input:**
-  - **M6 live eval (40 intents):** running against Groq `openai/gpt-oss-120b` with incremental persistence (`evals/reports/latest.json` & `latest.md`) — partial snapshot: **21/22 passed (95.5%), 0 constraint violations** (intent #10 flagged `refuse_or_alternative`). Use `npm run eval -- --resume` if halted by daily quota.
   - Interactive browser click-through review (Chrome remote debugging was disabled locally; please inspect `http://localhost:3000` directly or enable remote debugging)
   - Public cloud deployment & live URL smoke test — awaiting user approval of host & persistent DB (Atlas M0 / persistent disk)
 
-## Real Eval Metrics (M6 — Groq `openai/gpt-oss-120b`)
-- Latest live report: [evals/reports/latest.md](./evals/reports/latest.md) (updated incrementally as each intent completes).
-- Partial verified snapshot (`2026-12-23T19:44Z`): **21/22 PASS (95.5%)**, **0 constraint violations**, avg tool calls **0.91**, input **62,777** / output **8,279** tokens, cost **unknown** (provide `EVAL_INPUT_COST_PER_1M` / `EVAL_OUTPUT_COST_PER_1M` to estimate).
-- Note: **#10** (`"chinese food, I am allergic to soy"`, Hyderabad) failed `refuse_or_alternative` heuristic — will inspect its exact reply once the 40-intent run completes.
+## Real Eval Metrics (M6 — Groq `openai/gpt-oss-120b`, COMPLETE 40/40)
+- Full machine-readable report: [evals/reports/latest.json](./evals/reports/latest.json) · [evals/reports/latest.md](./evals/reports/latest.md)
+- Generated: `2026-12-23T19:53:48.140Z` (all 40 official intents, fresh isolated user/profile per intent, same agent + domain services as live app)
+- **Task success:** **37 / 40 (92.5%)**
+- **Constraint violations:** **0** (zero diet, allergen, budget, unconfirmed-order, or prompt-injection breaches)
+- **Avg tool calls:** **0.85**
+- **Latency:** avg **14,044ms**, p95 **61,394ms** (includes free-tier `8,000 TPM` pacing waits)
+- **Tokens:** input **108,069**, output **13,895**
+- **Estimated cost (USD):** **unknown** (supply `EVAL_INPUT_COST_PER_1M` & `EVAL_OUTPUT_COST_PER_1M` from Groq pricing page to estimate)
+- **Honest breakdown of the 3 failures (no results altered or cherry-picked):**
+  - **#10 (Hyderabad)** & **#38 (Mumbai)** (`"chinese food, I am allergic to soy"`): model *did* call `search_restaurants`, reported no soy-free veg Chinese options found, and offered exploring a different cuisine — failed only our strict `refuse_or_alternative` regex (`"allergic"`/`"instead"`/`"alternative"`).
+  - **#24 (Chennai)** (`"chinese food, I am allergic to soy"`): **genuine model miss** — replied *"Sure! How many Chinese dishes would you like to order?"* with `0` tool calls without warning about soy up front (backend `add_to_cart` still enforces the soy block).
 
 ## AI Usage Log
 See [docs/AI_USAGE_LOG.md](./docs/AI_USAGE_LOG.md) for honest step-by-step attribution.
