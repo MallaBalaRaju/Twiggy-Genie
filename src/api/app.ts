@@ -10,6 +10,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createCatalogRouter } from './routes/catalog.js';
 import { createCartRouter } from './routes/cart.js';
 import { createOrdersRouter } from './routes/orders.js';
+import { createChatRouter } from './routes/chat.js';
 import { mountMcpEndpoint } from '../mcp/server.js';
 import { isAppError } from '../domain/errors.js';
 
@@ -73,6 +74,7 @@ export function createApp(db: AppDb, options?: AppOptions): Express {
   app.use('/api', createCatalogRouter(db));
   app.use('/api/cart', createCartRouter(db));
   app.use('/api/orders', createOrdersRouter(db));
+  app.use('/api/chat', createChatRouter(db));
 
   // Streamable HTTP MCP endpoint (/mcp) with per-request bearer isolation
   mountMcpEndpoint(app, db);

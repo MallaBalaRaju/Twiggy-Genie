@@ -41,5 +41,5 @@ Status legend: `[ ]` Pending · `[~]` In Progress · `[x]` Implemented & Verifie
 ## Milestones
 1. `[x]` **Milestone 1**: Project scaffold, SQLite schema & idempotent seed (120/3000), auth/profile, `/api/eval/token`, commerce domain services & REST API, Milestone 1 tests green (24/24 passing).
 2. `[x]` **Milestone 2**: Streamable HTTP `/mcp` with all required + cart mutation tools, bearer isolation, confirmation/high-value/injection guardrails, official MCP Client test & live smoke script verified (27/27 passing). Note: interactive MCP Inspector screenshot still optional for entrant manual review.
-3. `[ ]` **Milestone 3**: Provider adapter (Gemini/Groq/OpenRouter), real tool-calling streaming agent, React/Vite UI (auth/profile, streaming chat, tool trace, live cart, order status), multi-turn & confirmation UX.
+3. `[x]` **Milestone 3**: Provider adapter (Gemini/Groq/OpenRouter), real tool-calling streaming agent, React/Vite UI (auth/profile, streaming chat, tool trace, live cart, order status), multi-turn & confirmation UX (30/30 tests + client/server production builds green). Live LLM chat verification awaits API key in `.env`.
 4. `[ ]` **Milestone 4**: M6 eval run (all 40 intents), edge-case hardening, deployment (after user approval), README/ARCHITECTURE polish, secret scan, 20-minute walkthrough study guide.
