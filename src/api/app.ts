@@ -25,22 +25,48 @@ export function createApp(db: AppDb, options?: AppOptions): Express {
 
   app.use(
     helmet({
-      contentSecurityPolicy: false, // SPA inline/vite assets + SSE
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+          imgSrc: ["'self'", 'data:'],
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          baseUri: ["'self'"],
+          frameAncestors: ["'none'"],
+        },
+      },
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
 
-  const corsOrigin = process.env.CORS_ORIGIN;
+  // Hardened CORS: explicit allowlist from CORS_ORIGIN; in production default to same-origin (no origin reflection)
+  const rawOrigins = process.env.CORS_ORIGIN?.trim();
+  const allowedOrigins = rawOrigins
+    ? rawOrigins.split(',').map((s) => s.trim()).filter(Boolean)
+    : [];
+  const isProd = process.env.NODE_ENV === 'production';
+
   app.use(
     cors({
-      origin: corsOrigin ? corsOrigin.split(',').map((s) => s.trim()) : true,
-      credentials: true,
+      origin: (requestOrigin, callback) => {
+        // Non-browser clients (curl, MCP clients, server-to-server) send no Origin header
+        if (!requestOrigin) return callback(null, true);
+        if (allowedOrigins.includes(requestOrigin)) return callback(null, true);
+        if (!isProd && allowedOrigins.length === 0 && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(requestOrigin)) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      },
+      credentials: allowedOrigins.length > 0 || !isProd,
       exposedHeaders: ['Mcp-Session-Id'],
       allowedHeaders: ['Content-Type', 'Authorization', 'Mcp-Session-Id', 'Accept'],
     }),
   );
 
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '256kb' }));
 
   const apiLimit = Number(process.env.API_RATE_LIMIT_PER_MIN ?? 300);
   app.use(
@@ -125,7 +151,19 @@ export function createApp(db: AppDb, options?: AppOptions): Express {
       });
       return;
     }
-    console.error('[server] Unhandled error:', err instanceof Error ? err.message : 'Unknown error');
+    // Oversized body parser error (413)
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      ((err as { type?: string }).type === 'entity.too.large' ||
+        (err as { status?: number }).status === 413)
+    ) {
+      res.status(413).json({
+        error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request payload exceeds the 256 KB limit.' },
+      });
+      return;
+    }
+    console.error('[server] Unhandled error:', err instanceof Error ? err.name : 'UnknownError');
     res.status(500).json({
       error: { code: 'INTERNAL_ERROR', message: 'An unexpected server error occurred.' },
     });

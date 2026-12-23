@@ -122,11 +122,17 @@ describe('Agent Orchestrator Safety Gates & Multi-Turn Persistence (Mocked LLM U
     });
 
     // Turn 2: "make it two" -> update_cart_item + preview_order
+    let confirmationId = '';
     const turn2 = await runAgentTurn({
       db: ctx.db,
       user,
       sessionId: turn1.session_id,
       message: 'make it two and show me the total',
+      onEvent: (ev) => {
+        if (ev.type === 'preview_update') {
+          confirmationId = String(ev.data.confirmation_id ?? '');
+        }
+      },
       provider: createScriptedProvider([
         { toolCalls: [{ id: 't2', name: 'update_cart_item', args: { dish_id: 'D0001', quantity: 2 } }] },
         { toolCalls: [{ id: 't3', name: 'preview_order', args: {} }] },
@@ -136,14 +142,22 @@ describe('Agent Orchestrator Safety Gates & Multi-Turn Persistence (Mocked LLM U
 
     const previewTrace = turn2.tool_trace.find((t) => t.name === 'preview_order');
     expect(previewTrace?.ok).toBe(true);
-    const confirmationId = previewTrace?.result.confirmation_id as string;
+    expect(confirmationId).toMatch(/^CNF_/);
+    // Sanitized tool_trace must NOT leak raw confirmation_id or private fields
+    expect(previewTrace?.result.confirmation_id).toBeUndefined();
 
     // Turn 3: explicit confirmation places order
+    let placedOrderStatus = '';
     const turn3 = await runAgentTurn({
       db: ctx.db,
       user,
       sessionId: turn1.session_id,
       message: 'Yes, confirm and place the order',
+      onEvent: (ev) => {
+        if (ev.type === 'order_update') {
+          placedOrderStatus = String(ev.data.status ?? '');
+        }
+      },
       provider: createScriptedProvider([
         { toolCalls: [{ id: 't4', name: 'place_order', args: { confirmation_id: confirmationId } }] },
         { text: 'Your simulated order is placed!' },
@@ -152,6 +166,6 @@ describe('Agent Orchestrator Safety Gates & Multi-Turn Persistence (Mocked LLM U
 
     const placedTrace = turn3.tool_trace.find((t) => t.name === 'place_order');
     expect(placedTrace?.ok).toBe(true);
-    expect(placedTrace?.result.status).toBe('PLACED');
+    expect(placedOrderStatus).toBe('PLACED');
   });
 });

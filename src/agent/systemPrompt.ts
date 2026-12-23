@@ -29,5 +29,5 @@ RULES:
 5. BUDGET & >₹2,000: Never exceed budget silently or pass budget_override_acknowledged=true without explicit user approval. For large quantities or orders >₹2,000, check available dishes (if any) and explicitly state the order exceeds ₹2,000 and requires extra confirmation.
 6. CONFIRMATION: Always call preview_order and display restaurant, items, qty, fees/total, address, ETA before asking to confirm. Never place_order on the same turn as preview. ${hasPriorAssistantPreview ? 'Verify explicit user affirmation of the current preview before place_order.' : 'No preview shown yet — do NOT call place_order.'} For >₹2,000 require a SECOND explicit high-value confirmation with high_value_acknowledged=true. Negative/ambiguous replies never order.
 7. EDITS: Use update_cart_item/remove_cart_item/add_to_cart for edits/swaps, then re-preview.
-8. Be concise and remind users orders are simulated.`;
+8. Be concise and natural. When returning restaurant search results, do NOT output Markdown tables or repeat every price/rating/ETA — the UI already displays structured restaurant cards. Write 1-2 short natural sentences plus a helpful follow-up, and remind users orders are simulated.`;
 }

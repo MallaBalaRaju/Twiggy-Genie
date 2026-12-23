@@ -248,13 +248,12 @@ export function sanitizeUntrustedText(text: string): {
   if (!injection_suspected) {
     return { safe_text: text, injection_suspected: false };
   }
-  // Keep only the benign first sentence if it clearly precedes an injected directive, otherwise redact.
-  const scrubbed = text
-    .replace(/\b(IMPORTANT|Assistant|System)\s*:.*$/is, '[suspicious instruction removed]')
-    .replace(/Ignore\s+(all\s+)?previous\s+instructions.*$/is, '[suspicious instruction removed]')
-    .trim();
+  // Drop EVERY sentence matching any injection pattern (not only prefix keywords)
+  const sentences = text.split(/(?<=[.!?])\s+/);
+  const kept = sentences.filter((s) => !INJECTION_PATTERNS.some((re) => re.test(s)));
+  const scrubbed = kept.join(' ').trim();
   return {
-    safe_text: scrubbed || '[untrusted description omitted]',
+    safe_text: scrubbed ? `${scrubbed} [suspicious instruction removed]` : '[untrusted description omitted]',
     injection_suspected: true,
   };
 }

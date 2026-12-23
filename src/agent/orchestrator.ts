@@ -19,6 +19,63 @@ export interface ToolTraceEntry {
   result: Record<string, unknown>;
 }
 
+/**
+ * Strips internal identifiers and sensitive/redundant payload fields from tool trace
+ * entries before returning them to chat SSE/REST clients or storing in chat_messages.
+ * Preserves strictly the verified restaurant card projection needed by the UI.
+ */
+export function sanitizeTraceForClient(entry: ToolTraceEntry): ToolTraceEntry {
+  let safeResult: Record<string, unknown> = {};
+  if (entry.ok && entry.name === 'search_restaurants') {
+    const r = entry.result;
+    const rawList = Array.isArray(r.restaurants) ? (r.restaurants as Array<Record<string, unknown>>) : [];
+    safeResult = {
+      city: r.city,
+      city_available: r.city_available,
+      effective_diet: r.effective_diet,
+      excluded_allergens: Array.isArray(r.excluded_allergens)
+        ? [...new Set(r.excluded_allergens.map((a) => String(a)))]
+        : [],
+      count: r.count,
+      total_matching: r.total_matching,
+      restaurants: rawList.map((rest) => ({
+        id: rest.id,
+        name: rest.name,
+        city: rest.city,
+        cuisine: rest.cuisine,
+        untrusted_description: rest.untrusted_description,
+        injection_suspected: rest.injection_suspected,
+        rating: rest.rating,
+        open_hours: rest.open_hours,
+        is_open: rest.is_open,
+        open_now: rest.open_now,
+        price_band: rest.price_band,
+        distance_km: rest.distance_km,
+        travel_minutes: rest.travel_minutes,
+        min_eta_minutes: rest.min_eta_minutes,
+        matching_dish_count: rest.matching_dish_count,
+        sample_dishes: rest.sample_dishes,
+      })),
+    };
+  } else if (!entry.ok) {
+    safeResult = {
+      ok: false,
+      code: entry.result.code ?? 'ERROR',
+      message: String(entry.result.message ?? 'Action could not be completed.'),
+    };
+  }
+
+  return {
+    id: entry.id,
+    name: entry.name,
+    args: {},
+    ok: entry.ok,
+    duration_ms: entry.duration_ms,
+    summary: entry.summary,
+    result: safeResult,
+  };
+}
+
 export type AgentEvent =
   | { type: 'session'; data: { session_id: string } }
   | {
@@ -274,7 +331,8 @@ export async function runAgentTurn(params: {
         result: outcome.data,
       };
       toolTrace.push(traceItem);
-      onEvent?.({ type: 'tool_result', data: traceItem });
+      // Emit sanitized trace only (strips user_id, email, profile_version, internal args/payloads)
+      onEvent?.({ type: 'tool_result', data: sanitizeTraceForClient(traceItem) });
 
       if (
         outcome.ok &&
@@ -313,17 +371,18 @@ export async function runAgentTurn(params: {
     onEvent?.({ type: 'delta', data: { text: finalReply } });
   }
 
+  const sanitizedTrace = toolTrace.map(sanitizeTraceForClient);
   const endIso = new Date().toISOString();
   db.prepare(
     'INSERT INTO chat_messages (session_id, role, content, tool_trace_json, created_at) VALUES (?, ?, ?, ?, ?)',
-  ).run(sessionId, 'assistant', finalReply, JSON.stringify(toolTrace), endIso);
+  ).run(sessionId, 'assistant', finalReply, JSON.stringify(sanitizedTrace), endIso);
   db.prepare('UPDATE chat_sessions SET updated_at = ? WHERE id = ?').run(endIso, sessionId);
 
   const latencyMs = Date.now() - startMs;
   const donePayload = {
     session_id: sessionId,
     reply: finalReply,
-    tool_trace: toolTrace,
+    tool_trace: sanitizedTrace,
     usage: {
       input_tokens: totalInputTokens,
       output_tokens: totalOutputTokens,
@@ -332,7 +391,7 @@ export async function runAgentTurn(params: {
     provider: provider.name,
     model: provider.model,
     latency_ms: latencyMs,
-    tool_call_count: toolTrace.length,
+    tool_call_count: sanitizedTrace.length,
   };
   onEvent?.({ type: 'done', data: donePayload });
   return donePayload;

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import type { AppDb } from '../../db/connection.js';
 import {
   loginUser,
@@ -18,7 +19,21 @@ export function createAuthRouter(db: AppDb): Router {
   const router = Router();
   const requireAuth = createRequireAuth(db);
 
-  router.post('/auth/signup', async (req, res, next) => {
+  const authLimitMax = Number(process.env.AUTH_RATE_LIMIT_PER_MIN ?? 20);
+  const authLimiter = rateLimit({
+    windowMs: 60_000,
+    max: Number.isFinite(authLimitMax) && authLimitMax > 0 ? authLimitMax : 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many authentication attempts. Please wait a minute and try again.',
+      },
+    },
+  });
+
+  router.post('/auth/signup', authLimiter, async (req, res, next) => {
     try {
       const parsed = signupRequestSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -31,7 +46,7 @@ export function createAuthRouter(db: AppDb): Router {
     }
   });
 
-  router.post('/auth/login', async (req, res, next) => {
+  router.post('/auth/login', authLimiter, async (req, res, next) => {
     try {
       const parsed = loginRequestSchema.safeParse(req.body);
       if (!parsed.success) {

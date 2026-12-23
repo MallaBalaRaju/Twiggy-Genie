@@ -16,9 +16,12 @@ import {
 } from '../../shared/schemas.js';
 import { AppError } from '../../domain/errors.js';
 
+const MAX_SSE_STREAMS_PER_USER = 10;
+
 export function createOrdersRouter(db: AppDb): Router {
   const router = Router();
   const requireAuth = createRequireAuth(db);
+  const activeStreamsByUser = new Map<string, number>();
 
   router.get('/', requireAuth, (req, res) => {
     advanceSimulatedOrders(db);
@@ -81,6 +84,16 @@ export function createOrdersRouter(db: AppDb): Router {
    */
   router.get('/:id/stream', requireAuth, (req, res, next) => {
     try {
+      const userId = req.authUser!.id;
+      const openCount = activeStreamsByUser.get(userId) ?? 0;
+      if (openCount >= MAX_SSE_STREAMS_PER_USER) {
+        throw new AppError(
+          'TOO_MANY_STREAMS',
+          'Too many concurrent live order streams open. Close unused tabs and retry.',
+          429,
+        );
+      }
+
       advanceSimulatedOrders(db);
       const orderId = String(req.params.id);
       const initial = trackOrder(db, req.authUser!, { order_id: orderId });
@@ -98,6 +111,17 @@ export function createOrdersRouter(db: AppDb): Router {
         return;
       }
 
+      activeStreamsByUser.set(userId, openCount + 1);
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        clearInterval(timer);
+        const cur = activeStreamsByUser.get(userId) ?? 1;
+        if (cur <= 1) activeStreamsByUser.delete(userId);
+        else activeStreamsByUser.set(userId, cur - 1);
+      };
+
       const timer = setInterval(() => {
         try {
           advanceSimulatedOrders(db);
@@ -110,18 +134,16 @@ export function createOrdersRouter(db: AppDb): Router {
             res.write(`: heartbeat\n\n`);
           }
           if (current.status === 'DELIVERED' || current.status === 'CANCELLED') {
-            clearInterval(timer);
+            cleanup();
             res.end();
           }
         } catch {
-          clearInterval(timer);
+          cleanup();
           res.end();
         }
       }, 3000);
 
-      req.on('close', () => {
-        clearInterval(timer);
-      });
+      req.on('close', cleanup);
     } catch (err) {
       next(err);
     }
