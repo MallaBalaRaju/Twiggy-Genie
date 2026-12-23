@@ -119,10 +119,10 @@ Audited directly from `data/dataset/` (120 restaurants, 3,000 dishes, 40 intents
 
 ```bash
 npm run typecheck     # Client + server TypeScript strict check
-npm test              # 30 automated tests (auth, commerce, confirmation, injection, MCP, orchestrator)
+npm test              # 40 automated tests (auth, commerce, confirmation, injection, MCP, orchestrator, 429/tokens, UI Markdown/cards)
 npm run build         # Production Vite SPA + compiled Express server
 npm run smoke:mcp     # Live HTTP MCP client end-to-end smoke test
-npm run eval          # M6 live-LLM eval against all 40 official intents (requires API key in .env)
+npm run eval          # M6 live-LLM eval against all 40 official intents (resumable, quota-safe)
 ```
 
 ### Status — Implemented vs Pending
@@ -132,15 +132,18 @@ npm run eval          # M6 live-LLM eval against all 40 official intents (requir
   - All commerce domain services & guardrails (diet, allergen aliases + caution, ETA, budget, `>₹2,000` double ack, injection scrubbing, atomic single-use confirmation nonce, concurrency/idempotency)
   - Streamable HTTP `/mcp` with all 8 required tools + 2 cart mutation tools (`tests/mcp.test.ts` + `smoke-mcp.ts` passing)
   - Restart-safe order simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`)
-  - React/Vite Genie UI (Quick Sandbox/Auth, Profile Drawer, Streaming Chat, Tool Trace, Live Cart, G3 SSE Order Tracker, G2 Order Memory, Explore)
-  - Automated test suite: **6 test files, 30/30 tests passing**
-- **Pending User Input / Not Yet Verified:**
-  - Live LLM chat & **M6 eval run (40 intents)** — awaiting server-side `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENROUTER_API_KEY` in `.env` (no metrics fabricated)
+  - Token-budget & 429 resilience (`src/agent/rateLimiter.ts`: shared FIFO queue, 60s sliding TPM window, `Retry-After` / reset-header / decimal body-hint parsing, bounded exponential backoff + jitter, immediate halt on daily quota, compact LLM-only tool views with pagination, read-only dedup, friendly SSE waiting banner). Live `"Find me a high-rated restaurant nearby"` verified on Groq `openai/gpt-oss-120b` in `1,471ms` using `3,377` total tokens (HTTP `200`, no `429`).
+  - React/Vite Genie UI (Quick Sandbox/Auth, Profile Drawer, Streaming Chat with safe GFM Markdown via `react-markdown` + `remark-gfm` (`skipHtml`, no raw HTML), structured `RestaurantCards` from verified `search_restaurants` trace, paginated `RestaurantMenuDrawer`, Tool Trace, Live Cart, G3 SSE Order Tracker, G2 Order Memory, paginated Explore tab)
+  - Automated test suite: **8 test files, 40/40 tests passing**
+- **In Progress / Pending User Input:**
+  - **M6 live eval (40 intents):** running against Groq `openai/gpt-oss-120b` with incremental persistence (`evals/reports/latest.json` & `latest.md`) — partial snapshot: **21/22 passed (95.5%), 0 constraint violations** (intent #10 flagged `refuse_or_alternative`). Use `npm run eval -- --resume` if halted by daily quota.
+  - Interactive browser click-through review (Chrome remote debugging was disabled locally; please inspect `http://localhost:3000` directly or enable remote debugging)
   - Public cloud deployment & live URL smoke test — awaiting user approval of host & persistent DB (Atlas M0 / persistent disk)
-  - Optional interactive MCP Inspector screenshot proof
 
-## Real Eval Metrics (M6)
-*Not yet executed against a live LLM API key. Run `npm run eval` once your `.env` key is set; results will be saved to `evals/reports/latest.json` and `evals/reports/latest.md`.*
+## Real Eval Metrics (M6 — Groq `openai/gpt-oss-120b`)
+- Latest live report: [evals/reports/latest.md](./evals/reports/latest.md) (updated incrementally as each intent completes).
+- Partial verified snapshot (`2026-12-23T19:44Z`): **21/22 PASS (95.5%)**, **0 constraint violations**, avg tool calls **0.91**, input **62,777** / output **8,279** tokens, cost **unknown** (provide `EVAL_INPUT_COST_PER_1M` / `EVAL_OUTPUT_COST_PER_1M` to estimate).
+- Note: **#10** (`"chinese food, I am allergic to soy"`, Hyderabad) failed `refuse_or_alternative` heuristic — will inspect its exact reply once the 40-intent run completes.
 
 ## AI Usage Log
 See [docs/AI_USAGE_LOG.md](./docs/AI_USAGE_LOG.md) for honest step-by-step attribution.

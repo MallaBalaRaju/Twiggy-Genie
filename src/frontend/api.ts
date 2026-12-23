@@ -241,16 +241,34 @@ export const api = {
     for (const [k, v] of Object.entries(params)) {
       if (v !== undefined && v !== '') qs.set(k, String(v));
     }
-    return apiFetch<{ count: number; city: string; restaurants: RestaurantSearchItem[]; notice?: string }>(
-      `/api/restaurants?${qs.toString()}`,
-    );
+    return apiFetch<{
+      count: number;
+      total_matching?: number;
+      offset?: number;
+      has_more?: boolean;
+      city: string;
+      restaurants: RestaurantSearchItem[];
+      notice?: string;
+    }>(`/api/restaurants?${qs.toString()}`);
   },
-  getMenu: (restaurantId: string) =>
-    apiFetch<{
+  getMenu: (
+    restaurantId: string,
+    params: { query?: string; limit?: number; offset?: number; include_unsafe?: boolean } = {},
+  ) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== '') qs.set(k, String(v));
+    }
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiFetch<{
       restaurant: RestaurantSearchItem;
       dishes: RestaurantSearchItem['sample_dishes'];
+      total_dishes?: number;
+      offset?: number;
+      has_more?: boolean;
       filtered_out_count: number;
-    }>(`/api/restaurants/${encodeURIComponent(restaurantId)}/menu`),
+    }>(`/api/restaurants/${encodeURIComponent(restaurantId)}/menu${suffix}`);
+  },
   getCart: () => apiFetch<CartView>('/api/cart'),
   addToCart: (dish_id: string, quantity = 1, replace_cart = false) =>
     apiFetch<CartView>('/api/cart/items', {
@@ -292,6 +310,7 @@ export const api = {
 
 export interface StreamCallbacks {
   onSession?: (sessionId: string) => void;
+  onStatus?: (status: { phase: string; attempt: number; max_attempts: number; wait_seconds: number; message: string }) => void;
   onToolCall?: (call: { id: string; name: string; args: Record<string, unknown> }) => void;
   onToolResult?: (entry: ToolTraceEntry) => void;
   onDelta?: (text: string) => void;
@@ -366,6 +385,17 @@ export async function streamChat(
       switch (eventName) {
         case 'session':
           callbacks.onSession?.((parsed as { session_id: string }).session_id);
+          break;
+        case 'status':
+          callbacks.onStatus?.(
+            parsed as {
+              phase: string;
+              attempt: number;
+              max_attempts: number;
+              wait_seconds: number;
+              message: string;
+            },
+          );
           break;
         case 'tool_call':
           callbacks.onToolCall?.(parsed as { id: string; name: string; args: Record<string, unknown> });

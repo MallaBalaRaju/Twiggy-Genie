@@ -1,23 +1,47 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, Flame, Plus, Search, ShieldAlert, Star } from 'lucide-react';
-import { api, ApiClientError, type CartView, type RestaurantSearchItem, type UserProfile } from '../api';
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Flame,
+  Plus,
+  Search,
+  ShieldAlert,
+  Star,
+  UtensilsCrossed,
+} from 'lucide-react';
+import {
+  api,
+  ApiClientError,
+  type CartView,
+  type RestaurantSearchItem,
+  type UserProfile,
+} from '../api';
+
+const PAGE_SIZE = 8;
 
 interface Props {
   profile: UserProfile;
   onCartChange: (cart: CartView) => void;
+  onExploreMenu: (restaurantId: string) => void;
 }
 
-export function ExplorePanel({ profile, onCartChange }: Props) {
+export function ExplorePanel({ profile, onCartChange, onExploreMenu }: Props) {
   const [query, setQuery] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [minSpice, setMinSpice] = useState('');
   const [maxEta, setMaxEta] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [totalMatching, setTotalMatching] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [restaurants, setRestaurants] = useState<RestaurantSearchItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<{ dishId: string; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function load() {
+  async function load(nextOffset = offset) {
     setLoading(true);
     setError(null);
     try {
@@ -27,9 +51,12 @@ export function ExplorePanel({ profile, onCartChange }: Props) {
         max_price: maxPrice ? Number(maxPrice) : undefined,
         min_spice: minSpice ? Number(minSpice) : undefined,
         max_eta_minutes: maxEta ? Number(maxEta) : undefined,
-        limit: 12,
+        limit: PAGE_SIZE,
+        offset: nextOffset,
       });
       setRestaurants(res.restaurants);
+      setTotalMatching(res.total_matching ?? res.restaurants.length);
+      setHasMore(Boolean(res.has_more));
       setNotice(res.notice ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load restaurants.');
@@ -39,19 +66,18 @@ export function ExplorePanel({ profile, onCartChange }: Props) {
   }
 
   useEffect(() => {
-    load();
+    setOffset(0);
+    load(0);
   }, [profile.city, profile.diet, profile.allergens.join(',')]);
 
-  async function quickAdd(dishId: string) {
+  async function quickAdd(dishId: string, replaceCart = false) {
     setError(null);
+    setConflict(null);
     try {
-      onCartChange(await api.addToCart(dishId, 1));
+      onCartChange(await api.addToCart(dishId, 1, replaceCart));
     } catch (err) {
       if (err instanceof ApiClientError && err.code === 'CART_RESTAURANT_CONFLICT') {
-        const replace = window.confirm(`${err.message}\n\nReplace current cart?`);
-        if (replace) {
-          onCartChange(await api.addToCart(dishId, 1, true));
-        }
+        setConflict({ dishId, message: err.message });
       } else {
         setError(err instanceof Error ? err.message : 'Cannot add item.');
       }
@@ -60,22 +86,28 @@ export function ExplorePanel({ profile, onCartChange }: Props) {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="p-3.5 border-b border-stone-line bg-white space-y-2">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setOffset(0);
+          load(0);
+        }}
+        className="p-3.5 border-b border-stone-line bg-white space-y-2"
+      >
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && load()}
               placeholder={`Search safe dishes in ${profile.city}...`}
+              aria-label="Search restaurants or dishes"
               className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-stone-line focus:outline-none focus:ring-2 focus:ring-spice/30"
             />
           </div>
           <button
-            type="button"
-            onClick={load}
-            className="px-3 py-2 text-xs font-semibold rounded-xl bg-spice text-white hover:bg-spice-dark"
+            type="submit"
+            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-spice text-white hover:bg-spice-dark"
           >
             Go
           </button>
@@ -86,11 +118,13 @@ export function ExplorePanel({ profile, onCartChange }: Props) {
             value={maxPrice}
             onChange={(e) => setMaxPrice(e.target.value)}
             placeholder="Max ₹"
+            aria-label="Maximum dish price"
             className="px-2.5 py-1.5 text-[11px] font-mono rounded-lg border border-stone-line"
           />
           <select
             value={minSpice}
             onChange={(e) => setMinSpice(e.target.value)}
+            aria-label="Minimum spice level"
             className="px-2 py-1.5 text-[11px] rounded-lg border border-stone-line bg-white"
           >
             <option value="">Any spice</option>
@@ -103,40 +137,78 @@ export function ExplorePanel({ profile, onCartChange }: Props) {
             value={maxEta}
             onChange={(e) => setMaxEta(e.target.value)}
             placeholder="Max ETA m"
+            aria-label="Maximum ETA in minutes"
             className="px-2.5 py-1.5 text-[11px] font-mono rounded-lg border border-stone-line"
           />
         </div>
-      </div>
+      </form>
 
       <div className="flex-1 overflow-y-auto p-3.5 space-y-3 scrollbar-thin">
+        {conflict && (
+          <div
+            className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-2"
+            role="alert"
+          >
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{conflict.message}</span>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => quickAdd(conflict.dishId, true)}
+                className="px-2.5 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-semibold"
+              >
+                Replace Cart & Add
+              </button>
+              <button
+                type="button"
+                onClick={() => setConflict(null)}
+                className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 font-semibold"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
         {error && (
-          <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+          <div
+            className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2"
+            role="alert"
+          >
             {error}
           </div>
         )}
+
         {notice && (
           <div className="text-xs text-ink-muted bg-cream rounded-xl px-3 py-2 border border-stone-line">
             {notice}
           </div>
         )}
+
         {loading ? (
-          <p className="text-xs text-center text-ink-muted py-8">Searching real dataset...</p>
+          <div className="space-y-2.5" aria-busy="true">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-32 rounded-2xl bg-cream border border-stone-line animate-pulse" />
+            ))}
+          </div>
         ) : (
           restaurants.map((r) => (
             <div key={r.id} className="bg-white rounded-2xl border border-stone-line p-3.5 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="font-bold text-sm flex items-center gap-1.5">
+                <div className="min-w-0">
+                  <div className="font-bold text-sm flex items-center gap-1.5 truncate">
                     {r.name}
                     <span className="font-mono text-[10px] font-normal text-ink-muted">{r.id}</span>
                   </div>
-                  <div className="text-[11px] text-ink-muted flex items-center gap-2 mt-0.5">
+                  <div className="text-[11px] text-ink-muted flex items-center gap-2 mt-0.5 flex-wrap">
                     <span>{r.cuisine}</span>
                     <span className="inline-flex items-center gap-0.5 text-ink font-semibold">
                       <Star className="w-3 h-3 text-amber-500 fill-amber-500" /> {r.rating}
                     </span>
                     <span className="inline-flex items-center gap-0.5">
-                      <Clock className="w-3 h-3" /> {r.min_eta_minutes}m
+                      <Clock className="w-3 h-3" /> from {r.min_eta_minutes}m
                     </span>
                   </div>
                 </div>
@@ -151,7 +223,7 @@ export function ExplorePanel({ profile, onCartChange }: Props) {
               </div>
 
               <div className="space-y-1.5">
-                {r.sample_dishes.slice(0, 3).map((d) => (
+                {r.sample_dishes.slice(0, 2).map((d) => (
                   <div
                     key={d.id}
                     className="flex items-center justify-between gap-2 bg-cream rounded-xl px-2.5 py-2"
@@ -179,10 +251,56 @@ export function ExplorePanel({ profile, onCartChange }: Props) {
                   </div>
                 ))}
               </div>
+
+              <button
+                type="button"
+                onClick={() => onExploreMenu(r.id)}
+                className="w-full py-2 rounded-xl border border-stone-line bg-cream/60 hover:bg-spice hover:text-white hover:border-spice text-xs font-semibold text-ink inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <UtensilsCrossed className="w-3.5 h-3.5" />
+                Explore Full Menu ({r.matching_dish_count} matched)
+              </button>
             </div>
           ))
         )}
       </div>
+
+      {/* Pagination */}
+      {totalMatching > PAGE_SIZE && (
+        <div className="px-3.5 py-2.5 border-t border-stone-line bg-white flex items-center justify-between text-[11px]">
+          <span className="text-ink-muted">
+            {offset + 1}–{Math.min(offset + restaurants.length, totalMatching)} of {totalMatching}
+          </span>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              disabled={offset === 0 || loading}
+              onClick={() => {
+                const next = Math.max(0, offset - PAGE_SIZE);
+                setOffset(next);
+                load(next);
+              }}
+              className="px-2 py-1 rounded-lg border border-stone-line bg-cream disabled:opacity-40 inline-flex items-center gap-0.5 font-semibold"
+              aria-label="Previous restaurants page"
+            >
+              <ChevronLeft className="w-3 h-3" /> Prev
+            </button>
+            <button
+              type="button"
+              disabled={!hasMore || loading}
+              onClick={() => {
+                const next = offset + PAGE_SIZE;
+                setOffset(next);
+                load(next);
+              }}
+              className="px-2 py-1 rounded-lg border border-stone-line bg-cream disabled:opacity-40 inline-flex items-center gap-0.5 font-semibold"
+              aria-label="Next restaurants page"
+            >
+              Next <ChevronRight className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

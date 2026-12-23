@@ -10,6 +10,7 @@ import {
   Compass,
   Package,
   AlertCircle,
+  X,
 } from 'lucide-react';
 import {
   api,
@@ -28,6 +29,9 @@ import {
 import { AuthModal } from './components/AuthModal';
 import { ProfileDrawer } from './components/ProfileDrawer';
 import { ToolTrace } from './components/ToolTrace';
+import { MarkdownMessage } from './components/MarkdownMessage';
+import { RestaurantCards } from './components/RestaurantCards';
+import { RestaurantMenuDrawer } from './components/RestaurantMenuDrawer';
 import { CartPanel } from './components/CartPanel';
 import { OrdersPanel } from './components/OrdersPanel';
 import { ExplorePanel } from './components/ExplorePanel';
@@ -54,11 +58,13 @@ export function App() {
 
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
+  const [waitStatus, setWaitStatus] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
 
   const [rightTab, setRightTab] = useState<'cart' | 'orders' | 'explore'>('cart');
   const [mobileView, setMobileView] = useState<'chat' | 'side'>('chat');
   const [profileOpen, setProfileOpen] = useState(false);
+  const [menuRestaurantId, setMenuRestaurantId] = useState<string | null>(null);
 
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -126,7 +132,11 @@ export function App() {
       onSession: (sid) => {
         setActiveSessionId(sid);
       },
+      onStatus: (st) => {
+        setWaitStatus(st.message);
+      },
       onToolResult: (entry) => {
+        setWaitStatus(null);
         liveTrace.push(entry);
         setMessages((prev) => {
           const next = [...prev];
@@ -138,6 +148,7 @@ export function App() {
         });
       },
       onDelta: (chunk) => {
+        setWaitStatus(null);
         liveText += chunk;
         setMessages((prev) => {
           const next = [...prev];
@@ -166,6 +177,7 @@ export function App() {
         }
       },
       onDone: async (payload) => {
+        setWaitStatus(null);
         setMessages((prev) => {
           const next = [...prev];
           next[next.length - 1] = {
@@ -181,7 +193,8 @@ export function App() {
         api.me().then((r) => setPreferences(r.preferences)).catch(() => {});
       },
       onError: (err) => {
-        setChatError(`${err.code}: ${err.message}`);
+        setWaitStatus(null);
+        setChatError(err.message);
         setMessages((prev) => {
           const next = [...prev];
           if (next[next.length - 1]?.streaming && !next[next.length - 1]?.content) {
@@ -357,18 +370,35 @@ export function App() {
                 </div>
               </div>
             ) : (
-              <div className="max-w-2xl mx-auto space-y-4">
+              <div className="max-w-3xl mx-auto space-y-4">
                 {messages.map((m, idx) => (
                   <div key={idx} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                     <div
-                      className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                      className={`rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                         m.role === 'user'
-                          ? 'bg-[#1F1A17] text-white'
-                          : 'bg-white border border-stone-line text-ink'
+                          ? 'max-w-[85%] bg-[#1F1A17] text-white shadow-xs'
+                          : 'w-full max-w-[96%] bg-white border border-stone-line text-ink shadow-xs'
                       }`}
                     >
-                      <div className="whitespace-pre-wrap">{m.content || (m.streaming ? 'Thinking & checking live menu...' : '')}</div>
-                      {m.role === 'assistant' && <ToolTrace trace={m.tool_trace} />}
+                      {m.role === 'user' ? (
+                        <div className="whitespace-pre-wrap">{m.content}</div>
+                      ) : m.content ? (
+                        <MarkdownMessage content={m.content} />
+                      ) : m.streaming ? (
+                        <div className="flex items-center gap-2 text-ink-muted text-xs py-1" aria-live="polite">
+                          <Sparkles className="w-3.5 h-3.5 text-spice animate-pulse" />
+                          <span>Checking live restaurants and safety rules...</span>
+                        </div>
+                      ) : null}
+                      {m.role === 'assistant' && m.tool_trace.length > 0 && (
+                        <>
+                          <RestaurantCards
+                            trace={m.tool_trace}
+                            onExploreMenu={(rid) => setMenuRestaurantId(rid)}
+                          />
+                          <ToolTrace trace={m.tool_trace} />
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -377,10 +407,34 @@ export function App() {
             )}
           </div>
 
+          {waitStatus && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mx-4 sm:mx-6 mb-2 px-3.5 py-2.5 rounded-xl bg-spice-soft border border-spice/30 text-xs text-spice-dark flex items-center gap-2"
+            >
+              <Sparkles className="w-4 h-4 shrink-0 animate-pulse" />
+              <span>{waitStatus}</span>
+            </div>
+          )}
+
           {chatError && (
-            <div className="mx-4 sm:mx-6 mb-2 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{chatError}</span>
+            <div
+              role="alert"
+              className="mx-4 sm:mx-6 mb-2 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-start justify-between gap-2"
+            >
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{chatError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChatError(null)}
+                aria-label="Dismiss error"
+                className="p-0.5 rounded hover:bg-amber-200/50 text-amber-800 shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
           )}
 
@@ -466,12 +520,28 @@ export function App() {
                 onCartChange={(c) => {
                   setCart(c);
                   setPreview(null);
+                  setRightTab('cart');
                 }}
+                onExploreMenu={(rid) => setMenuRestaurantId(rid)}
               />
             )}
           </div>
         </aside>
       </div>
+
+      {menuRestaurantId && (
+        <RestaurantMenuDrawer
+          restaurantId={menuRestaurantId}
+          profile={profile}
+          onClose={() => setMenuRestaurantId(null)}
+          onCartChange={(c) => {
+            setCart(c);
+            setPreview(null);
+            setRightTab('cart');
+            setMobileView('side');
+          }}
+        />
+      )}
 
       {profileOpen && (
         <ProfileDrawer
