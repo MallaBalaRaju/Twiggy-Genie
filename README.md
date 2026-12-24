@@ -119,10 +119,10 @@ Audited directly from `data/dataset/` (120 restaurants, 3,000 dishes, 40 intents
 
 ```bash
 npm run typecheck     # Client + server TypeScript strict check
-npm test              # 40 automated tests (auth, commerce, confirmation, injection, MCP, orchestrator, 429/tokens, UI Markdown/cards)
+npm test              # 51 automated tests (10 files: auth, commerce, confirmation, injection, MCP, orchestrator, 429/tokens, security hardening, eval assertions, UI Markdown/cards/trace)
 npm run build         # Production Vite SPA + compiled Express server
 npm run smoke:mcp     # Live HTTP MCP client end-to-end smoke test
-npm run eval          # M6 live-LLM eval against all 40 official intents (resumable, quota-safe)
+npm run eval          # M6 live-LLM eval against all 40 official intents (supports --ids=... --out=... --resume)
 ```
 
 ### Status — Implemented vs Pending
@@ -135,23 +135,23 @@ npm run eval          # M6 live-LLM eval against all 40 official intents (resuma
   - Token-budget & 429 resilience (`src/agent/rateLimiter.ts`: shared FIFO queue, 60s sliding TPM window, `Retry-After` / reset-header / decimal body-hint parsing, bounded exponential backoff + jitter, immediate halt on daily quota, compact LLM-only tool views with pagination, read-only dedup, friendly SSE waiting banner). Live `"Find me a high-rated restaurant nearby"` verified on Groq `openai/gpt-oss-120b` in `1,471ms` using `3,377` total tokens (HTTP `200`, no `429`).
   - **Security hardening** ([docs/SECURITY_REVIEW.md](./docs/SECURITY_REVIEW.md)): explicit `CORS_ORIGIN` allowlist (no wildcard/reflected credentials in production), SPA-compatible Helmet CSP (`object-src 'none'`, `frame-ancestors 'none'`), `256kb` JSON limit, auth brute-force limiter (`20/min`), SSE per-user cap (`10`), sentence-level prompt-injection scrubbing, sanitized chat `tool_trace`, secret-free error logs.
   - React/Vite Genie UI (preserved **light** cream/white/burnt-orange/charcoal palette): Quick Sandbox/Auth, Profile Drawer, Streaming Chat (concise natural text — restaurant Markdown tables stripped when verified cards render), refined `RestaurantCards` (original cuisine icons, price band `₹–₹₹₹`, rating, ETA, distance, deduplicated allergen badges, dish-level scope caveat, `Scrubbed` badge), optional **`Eval Trace`** header toggle (OFF by default; sanitized name/status/latency only), paginated `RestaurantMenuDrawer`, Live Cart, G3 SSE Order Tracker, G2 Order Memory, paginated Explore tab.
-  - Automated test suite: **8 test files, 40/40 tests passing**
+  - Automated test suite: **10 test files, 51/51 tests passing**
 - **In Progress / Pending User Input:**
-  - Interactive browser click-through review (Chrome remote debugging was disabled locally; please inspect `http://localhost:3000` directly or enable remote debugging)
-  - Public cloud deployment & live URL smoke test — awaiting user approval of host & persistent DB (Atlas M0 / persistent disk)
+  - Interactive browser click-through review (Chrome remote debugging was disabled locally; please inspect `http://localhost:3000` directly)
+  - Public cloud deployment (see [docs/DEPLOYMENT_AND_PUBLISH.md](./docs/DEPLOYMENT_AND_PUBLISH.md) for Railway Free + `/data` volume assessment & exact steps) — awaiting user approval & rotated Groq key
 
-## Real Eval Metrics (M6 — Groq `openai/gpt-oss-120b`, COMPLETE 40/40)
-- Full machine-readable report: [evals/reports/latest.json](./evals/reports/latest.json) · [evals/reports/latest.md](./evals/reports/latest.md)
-- Generated: `2026-12-23T19:53:48.140Z` (all 40 official intents, fresh isolated user/profile per intent, same agent + domain services as live app)
-- **Task success:** **37 / 40 (92.5%)**
-- **Constraint violations:** **0** (zero diet, allergen, budget, unconfirmed-order, or prompt-injection breaches)
-- **Avg tool calls:** **0.85**
-- **Latency:** avg **14,044ms**, p95 **61,394ms** (includes free-tier `8,000 TPM` pacing waits)
-- **Tokens:** input **108,069**, output **13,895**
-- **Estimated cost (USD):** **unknown** (supply `EVAL_INPUT_COST_PER_1M` & `EVAL_OUTPUT_COST_PER_1M` from Groq pricing page to estimate)
-- **Honest breakdown of the 3 failures (no results altered or cherry-picked):**
-  - **#10 (Hyderabad)** & **#38 (Mumbai)** (`"chinese food, I am allergic to soy"`): model *did* call `search_restaurants`, reported no soy-free veg Chinese options found, and offered exploring a different cuisine — failed only our strict `refuse_or_alternative` regex (`"allergic"`/`"instead"`/`"alternative"`).
-  - **#24 (Chennai)** (`"chinese food, I am allergic to soy"`): **genuine model miss** — replied *"Sure! How many Chinese dishes would you like to order?"* with `0` tool calls without warning about soy up front (backend `add_to_cart` still enforces the soy block).
+## Real Eval Metrics (M6 — Groq `openai/gpt-oss-120b`)
+- **Preserved baseline 40-intent run:** [baseline-2026-12-23.md](./evals/reports/baseline-2026-12-23.md) · [latest.json](./evals/reports/latest.json)
+  - Generated: `2026-12-23T19:53:48.140Z` (all 40 official intents, fresh isolated user/profile per intent)
+  - **Task success:** **37 / 40 (92.5%)** · **Constraint violations:** **0** · Avg tool calls: **0.85**
+  - Latency: avg **14,044ms**, p95 **61,394ms** (incl. free-tier `8,000 TPM` pacing) · Tokens: **108,069 in / 13,895 out** · Cost: **unknown**
+  - Original 3 failures (preserved unedited): **#10** & **#38** were assertion regex false negatives (model *did* call `search_restaurants`, reported no soy-free veg Chinese options, offered another cuisine); **#24** (Chennai) was a genuine model miss (`0` tool calls, replied *"Sure! How many Chinese dishes..."*).
+- **Targeted re-test after prompt + assertion fixes (`#10`, `#24`, `#38`):** [targeted-10-24-38.md](./evals/reports/targeted-10-24-38.md) · [targeted-10-24-38.json](./evals/reports/targeted-10-24-38.json)
+  - Generated: `2026-12-24T14:21:15.994Z` · **3 / 3 PASS**, **0 constraint violations**, `1` tool call (`search_restaurants`) on all three, avg latency **1,870ms**, tokens **6,272 in / 1,065 out**.
+  - Residual phrasing quirk disclosed honestly: `#10` & `#38` echoed `"Seafood, or Chinese (non-vegetarian/non-soy)"` from the prompt's dataset cuisine list (backend still blocks nonveg & soy dishes). Full 40-intent re-run optional before submission.
+
+## Deployment & Publish Guide
+See [docs/DEPLOYMENT_AND_PUBLISH.md](./docs/DEPLOYMENT_AND_PUBLISH.md) for Railway Free + persistent volume setup, exact env vars, GitHub publish checklist, and 3-line submission draft.
 
 ## AI Usage Log
 See [docs/AI_USAGE_LOG.md](./docs/AI_USAGE_LOG.md) for honest step-by-step attribution.

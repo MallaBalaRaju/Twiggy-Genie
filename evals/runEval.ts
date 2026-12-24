@@ -71,6 +71,7 @@ function writeReports(
   totalExpected: number,
   results: EvalRow[],
   haltedReason?: string,
+  outPrefix = 'latest',
 ) {
   fs.mkdirSync(reportsDir, { recursive: true });
   const total = results.length;
@@ -116,8 +117,8 @@ function writeReports(
   };
 
   const payload = { summary, results };
-  const latestJsonPath = path.join(reportsDir, 'latest.json');
-  const mdPath = path.join(reportsDir, 'latest.md');
+  const latestJsonPath = path.join(reportsDir, `${outPrefix}.json`);
+  const mdPath = path.join(reportsDir, `${outPrefix}.md`);
   fs.writeFileSync(latestJsonPath, JSON.stringify(payload, null, 2));
 
   const mdLines = [
@@ -164,11 +165,18 @@ async function main() {
   const allIntents = JSON.parse(fs.readFileSync(intentsPath, 'utf-8')) as OfficialIntent[];
   const limit = Number(getArgValue('limit') ?? allIntents.length);
   const delayMs = Number(getArgValue('delay-ms') ?? 3000);
+  const idsArg = getArgValue('ids');
+  const outPrefix = (getArgValue('out') ?? 'latest').replace(/[^a-zA-Z0-9._-]/g, '');
   const resume = hasFlag('resume');
-  const intents = allIntents.slice(0, Number.isFinite(limit) && limit > 0 ? limit : allIntents.length);
+  const selectedIds = idsArg
+    ? new Set(idsArg.split(',').map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0))
+    : null;
+  const intents = selectedIds
+    ? allIntents.filter((it) => selectedIds.has(it.id))
+    : allIntents.slice(0, Number.isFinite(limit) && limit > 0 ? limit : allIntents.length);
 
   const reportsDir = path.resolve(process.cwd(), 'evals', 'reports');
-  const latestJsonPath = path.join(reportsDir, 'latest.json');
+  const latestJsonPath = path.join(reportsDir, `${outPrefix}.json`);
 
   const results: EvalRow[] = [];
   const completedIds = new Set<number>();
@@ -262,7 +270,7 @@ async function main() {
         );
       }
       // Persist progress incrementally so partial results are never lost
-      writeReports(reportsDir, provider.name, provider.model, intents.length, results);
+      writeReports(reportsDir, provider.name, provider.model, intents.length, results, undefined, outPrefix);
     } catch (err) {
       if (isAppError(err) && err.code === 'QUOTA_EXHAUSTED') {
         haltedReason = err.message;
@@ -290,7 +298,7 @@ async function main() {
         reply_preview: '',
       });
       console.error(`[eval] #${String(intent.id).padStart(2, '0')} ERROR | ${msg}`);
-      writeReports(reportsDir, provider.name, provider.model, intents.length, results);
+      writeReports(reportsDir, provider.name, provider.model, intents.length, results, undefined, outPrefix);
     }
 
     if (delayMs > 0 && i < intents.length - 1) {
@@ -309,9 +317,10 @@ async function main() {
     intents.length,
     results,
     haltedReason,
+    outPrefix,
   );
   console.log('\n[eval] Summary:', JSON.stringify(summary, null, 2));
-  console.log(`[eval] Saved reports to ${path.join(reportsDir, 'latest.json')} and ${path.join(reportsDir, 'latest.md')}`);
+  console.log(`[eval] Saved reports to ${path.join(reportsDir, `${outPrefix}.json`)} and ${path.join(reportsDir, `${outPrefix}.md`)}`);
 }
 
 main().catch((err) => {

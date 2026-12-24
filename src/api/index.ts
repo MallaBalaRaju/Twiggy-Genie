@@ -15,8 +15,9 @@ console.log(
 const simulator = startOrderSimulator(db);
 const app = createApp(db);
 
-const server = app.listen(PORT, () => {
-  console.log(`[boot] Twiggy Genie listening on http://localhost:${PORT}`);
+const HOST = process.env.HOST ?? '0.0.0.0';
+const server = app.listen(PORT, HOST, () => {
+  console.log(`[boot] Twiggy Genie listening on http://${HOST}:${PORT}`);
 });
 
 function shutdown() {
