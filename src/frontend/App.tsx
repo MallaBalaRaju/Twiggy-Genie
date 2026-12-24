@@ -94,7 +94,7 @@ export function getTimeOfDayPrompts(budget: number, now: Date = new Date()): {
       prompts: [
         `Street food or a snack under ₹${Math.min(250, cap)}`,
         'Something sweet under ₹200',
-        'Chai ke saath kuch spicy snack batao',
+        'Kuch spicy street food batao under ₹250',
         'Find me a high-rated restaurant nearby',
       ],
     };
@@ -329,9 +329,9 @@ export function App() {
             <Flame className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="font-extrabold text-sm leading-tight flex items-center gap-2">
-              Twiggy Genie
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cream border border-stone-line text-ink-muted">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2 leading-tight">
+              <span className="font-extrabold text-sm whitespace-nowrap">Twiggy Genie</span>
+              <span className="inline-flex w-fit items-center gap-1 text-[9.5px] sm:text-[10px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-full bg-cream border border-stone-line text-ink-muted shrink-0">
                 <Sparkles className="w-2.5 h-2.5 text-spice" aria-hidden="true" /> Simulated
               </span>
             </div>
@@ -612,7 +612,7 @@ export function App() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 disabled={streaming}
-                placeholder='Ask Genie e.g. "spicy veg under ₹300 in 30 min" or "make it two"...'
+                placeholder='Ask Genie e.g. "spicy veg under ₹300"...'
                 className="flex-1 px-4 py-3 text-sm rounded-2xl border border-stone-line bg-cream/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-spice/30 focus:border-spice disabled:opacity-60"
               />
               <button

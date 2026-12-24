@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { sanitizeAllergenOverclaims } from '../../shared/safetyCopy';
 
 interface Props {
   content: string;
@@ -73,6 +74,8 @@ export function MarkdownMessage({
   if (dedupeRestaurantNames && dedupeRestaurantNames.length > 0) {
     rendered = stripDuplicateRestaurantList(rendered, dedupeRestaurantNames);
   }
+  // Apply deterministic overclaim guard to streaming output, fresh replies, AND saved history
+  rendered = sanitizeAllergenOverclaims(rendered).text;
   if (!rendered) return null;
 
   return (

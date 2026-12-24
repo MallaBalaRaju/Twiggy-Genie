@@ -263,7 +263,7 @@ export function RestaurantMenuDrawer({ restaurantId, profile, onClose, onCartCha
             </div>
           ) : dishes.length === 0 ? (
             <div className="text-center py-12 text-ink-muted text-xs">
-              <p className="font-semibold text-sm text-ink">No matching safe dishes</p>
+              <p className="font-semibold text-sm text-ink">No matching dishes</p>
               <p className="mt-1">Try clearing the filter or explore another restaurant.</p>
             </div>
           ) : (
@@ -341,8 +341,8 @@ export function RestaurantMenuDrawer({ restaurantId, profile, onClose, onCartCha
         <div className="px-5 py-3 border-t border-stone-line bg-white flex items-center justify-between gap-2 text-xs">
           <span className="text-ink-muted">
             {totalDishes > 0
-              ? `Showing ${offset + 1}–${Math.min(offset + dishes.length, totalDishes)} of ${totalDishes} safe dishes`
-              : '0 safe dishes'}
+              ? `Showing ${offset + 1}–${Math.min(offset + dishes.length, totalDishes)} of ${totalDishes} matching dishes`
+              : '0 matching dishes'}
           </span>
           <div className="flex items-center gap-1.5">
             <button

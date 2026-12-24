@@ -7,6 +7,7 @@ import { viewCart } from '../domain/cartService.js';
 import { buildSystemPrompt } from './systemPrompt.js';
 import { AGENT_TOOL_DEFINITIONS, executeAgentTool } from './tools.js';
 import { createLlmProvider, type LlmMessage, type LlmProvider } from './provider.js';
+import { sanitizeAllergenOverclaims } from '../shared/safetyCopy.js';
 import type { UserProfile } from '../shared/schemas.js';
 
 export interface ToolTraceEntry {
@@ -370,6 +371,9 @@ export async function runAgentTurn(params: {
       'I checked the available options for you. Please let me know which dish you would like to order or if you want me to adjust your filters.';
     onEvent?.({ type: 'delta', data: { text: finalReply } });
   }
+
+  // Deterministic safeguard against misleading allergen/kitchen-safety assurances
+  finalReply = sanitizeAllergenOverclaims(finalReply).text;
 
   const sanitizedTrace = toolTrace.map(sanitizeTraceForClient);
   const endIso = new Date().toISOString();
