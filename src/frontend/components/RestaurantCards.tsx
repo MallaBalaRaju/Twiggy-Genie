@@ -97,12 +97,12 @@ export function RestaurantCards({ trace, onExploreMenu }: Props) {
   if (cards.length === 0) return null;
 
   return (
-    <section className="mt-3.5 space-y-2.5" aria-label="Verified restaurant matches">
+    <section className="mt-3.5 space-y-2.5" aria-label="Matched restaurants">
       <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-ink-muted">
         <span className="font-semibold uppercase tracking-wider text-ink">
           Matched restaurants ({cards.length})
         </span>
-        <span>Dish-level safety check only — kitchens are not certified allergen-free</span>
+        <span>Matched dishes only — kitchen cross-contact is not tracked</span>
       </div>
 
       <div className="grid sm:grid-cols-2 gap-3">
@@ -113,31 +113,32 @@ export function RestaurantCards({ trace, onExploreMenu }: Props) {
           return (
             <article
               key={r.id}
-              className="rounded-2xl border border-stone-line bg-white hover:border-spice/50 shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:shadow-[0_4px_14px_rgba(217,93,36,0.08)] transition-all p-4 flex flex-col justify-between gap-3"
+              className="rounded-2xl border border-stone-line bg-white hover:border-spice/50 shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:shadow-[0_6px_18px_rgba(217,93,36,0.09)] transition-all p-4 flex flex-col justify-between gap-3"
             >
               <div className="space-y-2.5">
-                {/* Header with original cuisine icon badge */}
+                {/* Header — no raw internal restaurant IDs in customer cards */}
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-start gap-2.5 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-spice-soft border border-spice/15 flex items-center justify-center shrink-0 mt-0.5">
                       <CuisineIcon cuisine={r.cuisine} />
                     </div>
                     <div className="min-w-0">
-                      <h4 className="font-bold text-[14px] text-ink leading-snug truncate">
+                      <h4 className="font-bold text-[14.5px] text-ink leading-snug truncate">
                         {r.name}
                       </h4>
-                      <div className="text-[11px] text-ink-muted flex items-center gap-1.5 mt-0.5 flex-wrap">
+                      <div className="text-[11.5px] text-ink-muted flex items-center gap-1.5 mt-0.5 flex-wrap">
                         <span>{r.cuisine}</span>
                         {priceTier && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-mono font-semibold text-ink/80" aria-label={`Price tier ${r.price_band} of 3`}>
+                            <span
+                              className="font-mono font-semibold text-ink/85"
+                              aria-label={`Price tier ${r.price_band} of 3`}
+                            >
                               {priceTier}
                             </span>
                           </>
                         )}
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono text-[10px]">{r.id}</span>
                         {!r.is_open && (
                           <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-700 font-semibold text-[10px]">
                             Closed
@@ -155,7 +156,7 @@ export function RestaurantCards({ trace, onExploreMenu }: Props) {
                   </div>
                 </div>
 
-                {/* ETA / Distance / Hours */}
+                {/* ETA / Distance */}
                 <div className="flex items-center gap-3 text-[11.5px] text-ink-muted flex-wrap">
                   {r.min_eta_minutes !== null && r.min_eta_minutes !== undefined && (
                     <span className="inline-flex items-center gap-1 font-semibold text-ink">
@@ -167,10 +168,9 @@ export function RestaurantCards({ trace, onExploreMenu }: Props) {
                     <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
                     {r.distance_km} km
                   </span>
-                  <span className="font-mono text-[10.5px]">{r.open_hours}</span>
                 </div>
 
-                {/* Dietary & deduplicated allergen indicators (dish-level scope) */}
+                {/* Dietary & deduplicated dataset allergen labels (dish-level only) */}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cardamom-soft text-cardamom text-[10.5px] font-semibold">
                     <ShieldCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -182,7 +182,7 @@ export function RestaurantCards({ trace, onExploreMenu }: Props) {
                       key={allergen}
                       className="px-2 py-0.5 rounded-full bg-cream border border-stone-line text-[10.5px] text-ink-muted font-medium"
                     >
-                      no {allergen}
+                      unlisted: {allergen}
                     </span>
                   ))}
                   {r.injection_suspected && (
@@ -191,12 +191,12 @@ export function RestaurantCards({ trace, onExploreMenu }: Props) {
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-800 text-[10.5px] font-semibold"
                     >
                       <ShieldAlert className="w-3 h-3" aria-hidden="true" />
-                      Scrubbed
+                      Description filtered
                     </span>
                   )}
                 </div>
 
-                {/* Verified sample dishes */}
+                {/* Matched sample dishes (no internal dish IDs) */}
                 {sampleDishes.length > 0 && (
                   <div className="pt-2 border-t border-stone-line/70 space-y-1.5">
                     {sampleDishes.slice(0, 2).map((d) => (

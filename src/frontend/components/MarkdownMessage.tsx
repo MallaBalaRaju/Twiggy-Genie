@@ -6,6 +6,8 @@ interface Props {
   content: string;
   /** Strips GFM tables when structured restaurant cards already present the data. */
   stripTables?: boolean;
+  /** Restaurant names already rendered as cards — strips duplicate bullet/numbered list lines. */
+  dedupeRestaurantNames?: string[];
 }
 
 /** Removes GFM pipe-table blocks cleanly while keeping surrounding natural prose intact. */
@@ -16,7 +18,8 @@ export function stripMarkdownTables(md: string): string {
 
   for (let i = 0; i < lines.length; i++) {
     const trimmed = lines[i].trim();
-    const looksLikeTableRow = /^\|.*\|$/.test(trimmed) || (trimmed.includes('|') && /^\s*[:\-|\s]+\s*$/.test(trimmed));
+    const looksLikeTableRow =
+      /^\|.*\|$/.test(trimmed) || (trimmed.includes('|') && /^\s*[:\-|\s]+\s*$/.test(trimmed));
     const nextIsSeparator =
       i + 1 < lines.length &&
       /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(lines[i + 1].trim());
@@ -38,11 +41,38 @@ export function stripMarkdownTables(md: string): string {
 }
 
 /**
+ * Removes bulleted/numbered list lines that duplicate restaurants already shown as cards
+ * so normal chat reads cleanly: concise intro + cards + follow-up.
+ */
+export function stripDuplicateRestaurantList(md: string, restaurantNames: string[]): string {
+  if (restaurantNames.length === 0) return md;
+  const normalizedNames = restaurantNames.map((n) => n.trim().toLowerCase().replace(/\s+/g, ' '));
+
+  const lines = md.split('\n');
+  const kept = lines.filter((line) => {
+    const trimmed = line.trim();
+    const isListItem = /^([-*+]|\d+[.)])\s+/.test(trimmed);
+    if (!isListItem) return true;
+    const normLine = trimmed.toLowerCase().replace(/\s+/g, ' ');
+    return !normalizedNames.some((name) => name.length >= 3 && normLine.includes(name));
+  });
+
+  return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
  * Safely renders assistant Markdown (GFM tables, bold, lists, inline code)
  * with raw HTML disabled (`skipHtml` + no `rehype-raw`) to prevent XSS.
  */
-export function MarkdownMessage({ content, stripTables = false }: Props) {
-  const rendered = stripTables ? stripMarkdownTables(content) : content;
+export function MarkdownMessage({
+  content,
+  stripTables = false,
+  dedupeRestaurantNames,
+}: Props) {
+  let rendered = stripTables ? stripMarkdownTables(content) : content;
+  if (dedupeRestaurantNames && dedupeRestaurantNames.length > 0) {
+    rendered = stripDuplicateRestaurantList(rendered, dedupeRestaurantNames);
+  }
   if (!rendered) return null;
 
   return (

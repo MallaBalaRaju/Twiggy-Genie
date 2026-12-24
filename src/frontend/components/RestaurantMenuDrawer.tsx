@@ -130,9 +130,8 @@ export function RestaurantMenuDrawer({ restaurantId, profile, onClose, onCartCha
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="font-extrabold text-base text-ink truncate">
-                {restaurant?.name ?? `Loading ${restaurantId}...`}
+                {restaurant?.name ?? 'Loading menu...'}
               </h2>
-              <span className="font-mono text-[11px] text-ink-muted">{restaurantId}</span>
               {restaurant && !restaurant.is_open && (
                 <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-bold">
                   Closed
@@ -167,13 +166,14 @@ export function RestaurantMenuDrawer({ restaurantId, profile, onClose, onCartCha
         {/* Safety & search bar */}
         <div className="px-5 py-3 border-b border-stone-line bg-cream/60 space-y-2.5">
           <div className="flex items-start gap-2 text-[11px] text-cardamom bg-cardamom-soft border border-cardamom/20 rounded-xl px-3 py-2">
-            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Showing verified safe dishes for your <strong>{profile.diet}</strong> profile
+              Dishes matching your <strong>{profile.diet}</strong> profile
               {profile.allergens.length > 0
-                ? ` excluding ${profile.allergens.map((a) => a.replace('_', ' ')).join(', ')}`
+                ? ` without listed ${Array.from(new Set(profile.allergens.map((a) => a.trim().toLowerCase().replace(/_/g, ' ')))).join(', ')}`
                 : ''}
-              . {filteredOutCount > 0 ? `${filteredOutCount} dish(es) hidden by backend safety rules.` : 'Cross-contact in kitchens is not modeled.'}
+              . {filteredOutCount > 0 ? `${filteredOutCount} dish(es) hidden by profile rules. ` : ''}
+              Kitchen cross-contact is not tracked.
             </span>
           </div>
 
@@ -300,16 +300,15 @@ export function RestaurantMenuDrawer({ restaurantId, profile, onClose, onCartCha
                       <span>· {d.eta_minutes}m ETA</span>
                       <span>· ★ {d.rating}</span>
                       <span className="inline-flex items-center gap-0.5">
-                        <Flame className={`w-3 h-3 ${d.spice_level >= 3 ? 'text-spice' : 'text-ink-muted'}`} />
+                        <Flame className={`w-3 h-3 ${d.spice_level >= 3 ? 'text-spice' : 'text-ink-muted'}`} aria-hidden="true" />
                         {d.spice_level}/5
                       </span>
-                      <span className="text-[10px]">{d.id}</span>
                     </div>
                     <div className="text-[11px] text-ink-muted">
                       {d.allergens.length > 0 ? (
-                        <span>Contains: {d.allergens.map((a) => a.replace('_', ' ')).join(', ')}</span>
+                        <span>Listed allergens: {Array.from(new Set(d.allergens.map((a) => a.replace('_', ' ')))).join(', ')}</span>
                       ) : (
-                        <span>No listed dataset allergens</span>
+                        <span>No dataset allergens listed (cross-contact untracked)</span>
                       )}
                     </div>
                   </div>

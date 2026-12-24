@@ -238,7 +238,7 @@ export function AuthModal({ onAuthenticated }: Props) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted mb-1.5">Allergens to block</label>
+                  <label className="block text-xs font-semibold text-ink-muted mb-1.5">Dataset allergens to exclude</label>
                   <div className="flex flex-wrap gap-1.5">
                     {ALLERGENS.map((a) => {
                       const active = allergens.includes(a);

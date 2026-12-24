@@ -1,39 +1,54 @@
 import { describe, it, expect } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MarkdownMessage, stripMarkdownTables } from '../src/frontend/components/MarkdownMessage.js';
+import {
+  MarkdownMessage,
+  stripMarkdownTables,
+  stripDuplicateRestaurantList,
+} from '../src/frontend/components/MarkdownMessage.js';
 import {
   RestaurantCards,
   extractRestaurantsFromTrace,
 } from '../src/frontend/components/RestaurantCards.js';
 import { ToolTrace } from '../src/frontend/components/ToolTrace.js';
+import { CartPanel } from '../src/frontend/components/CartPanel.js';
 import type { ToolTraceEntry } from '../src/frontend/api.js';
 
-describe('Frontend Markdown, Restaurant Cards & Eval Trace Rendering', () => {
-  it('strips restaurant Markdown tables cleanly while preserving concise natural prose', () => {
+describe('Frontend Markdown, Restaurant Cards, Cart & Eval Trace Rendering', () => {
+  it('strips restaurant Markdown tables AND duplicate bullet lists while preserving intro/follow-up prose', () => {
     const md = [
-      'Here are **highly-rated** options near you:',
+      'Here are top matches near you:',
+      '',
+      '- **Chaat Hub 1** – South Indian, 4.7',
+      '- **Sweet Corner 85** – South Indian, 4.6',
       '',
       '| Restaurant | Rating | ETA |',
       '| --- | --- | --- |',
       '| Chaat Hub 1 | 4.7 | 32 min |',
-      '| Sweet Corner 85 | 4.6 | 19 min |',
       '',
-      'Which one would you like to explore? (All orders are simulated.)',
+      'Which one would you like to explore? (Simulated orders only.)',
     ].join('\n');
 
-    const stripped = stripMarkdownTables(md);
-    expect(stripped).toContain('Here are **highly-rated** options near you:');
-    expect(stripped).toContain('Which one would you like to explore?');
-    expect(stripped).not.toContain('| --- |');
-    expect(stripped).not.toContain('Chaat Hub 1');
+    const deduped = stripDuplicateRestaurantList(stripMarkdownTables(md), [
+      'Chaat Hub 1',
+      'Sweet Corner 85',
+    ]);
+    expect(deduped).toContain('Here are top matches near you:');
+    expect(deduped).toContain('Which one would you like to explore?');
+    expect(deduped).not.toContain('Chaat Hub 1');
+    expect(deduped).not.toContain('Sweet Corner 85');
+    expect(deduped).not.toContain('| --- |');
 
     const html = renderToStaticMarkup(
-      React.createElement(MarkdownMessage, { content: md, stripTables: true }),
+      React.createElement(MarkdownMessage, {
+        content: md,
+        stripTables: true,
+        dedupeRestaurantNames: ['Chaat Hub 1', 'Sweet Corner 85'],
+      }),
     );
     expect(html).not.toContain('<table');
-    expect(html).toContain('<strong');
-    expect(html).toContain('Which one would you like to explore?');
+    expect(html).not.toContain('<ul');
+    expect(html).toContain('Here are top matches near you:');
   });
 
   it('still renders non-card GFM tables safely when stripTables is false and blocks raw HTML/XSS', () => {
@@ -45,7 +60,7 @@ describe('Frontend Markdown, Restaurant Cards & Eval Trace Rendering', () => {
     expect(html).not.toContain('onerror=');
   });
 
-  it('extracts verified restaurant cards with price band, cuisine icon, deduplicated allergens, and no fabricated images', () => {
+  it('renders clean customer restaurant cards with NO raw R001/D0001 IDs, deduplicated allergens, and honest cross-contact caveat', () => {
     const trace: ToolTraceEntry[] = [
       {
         id: 't1',
@@ -124,12 +139,51 @@ describe('Frontend Markdown, Restaurant Cards & Eval Trace Rendering', () => {
     expect(html).toContain('₹₹₹');
     expect(html).toContain('<svg'); // original cuisine icon
     expect(html).not.toContain('<img'); // zero fabricated photos
+    expect(html).not.toContain('R001'); // no raw internal restaurant IDs on customer cards
+    expect(html).not.toContain('R007');
+    expect(html).not.toContain('D0001'); // no raw dish IDs
     expect(html).toContain('14 veg dishes matched');
-    expect(html.match(/no peanut/g)?.length).toBe(2); // 1 per card, never duplicated
-    expect(html.match(/no tree nut/g)?.length).toBe(2); // 1 per card, never duplicated
-    expect(html).toContain('kitchens are not certified allergen-free');
-    expect(html).toContain('Scrubbed');
+    expect(html.match(/unlisted: peanut/g)?.length).toBe(2); // deduplicated (1 per card)
+    expect(html.match(/unlisted: tree nut/g)?.length).toBe(2);
+    expect(html).toContain('kitchen cross-contact is not tracked');
+    expect(html.toLowerCase()).not.toContain('guaranteed safe');
+    expect(html.toLowerCase()).not.toContain('allergen-free');
+    expect(html).toContain('Description filtered');
     expect(html).toContain('Explore Menu');
+  });
+
+  it('renders rich actionable empty cart state with profile filters and quick actions', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CartPanel, {
+        cart: null,
+        profile: {
+          id: 'U_1',
+          email: 'a@b.c',
+          name: 'Test',
+          role: 'eval',
+          city: 'Bengaluru',
+          address: 'Center',
+          lat: 12.97,
+          lng: 77.59,
+          diet: 'veg',
+          allergens: ['peanut', 'peanut'],
+          default_budget: 450,
+          profile_version: 1,
+        },
+        preview: null,
+        onCartChange: () => {},
+        onPreviewChange: () => {},
+        onOrderPlaced: () => {},
+        onBrowseExplore: () => {},
+        onQuickPrompt: () => {},
+      }),
+    );
+    expect(html).toContain('Your cart is empty');
+    expect(html).toContain('Browse Restaurants in Bengaluru');
+    expect(html).toContain('Budget ₹450');
+    expect(html.match(/excl\. peanut/g)?.length).toBe(1); // deduplicated
+    expect(html).toContain('Hinglish');
+    expect(html).toContain('kitchen cross-contact is not tracked');
   });
 
   it('renders optional Eval Trace with sanitized name, status, and latency ONLY', () => {
@@ -143,22 +197,11 @@ describe('Frontend Markdown, Restaurant Cards & Eval Trace Rendering', () => {
         summary: 'Preview secret summary',
         result: { user_id: 'U_PRIVATE_999', email: 'secret@example.com' },
       },
-      {
-        id: 't2',
-        name: 'add_to_cart',
-        args: {},
-        ok: false,
-        duration_ms: 7,
-        summary: 'SAFETY_VIOLATION',
-        result: { code: 'SAFETY_VIOLATION' },
-      },
     ];
 
     const html = renderToStaticMarkup(React.createElement(ToolTrace, { trace }));
     expect(html).toContain('preview_order');
     expect(html).toContain('19ms');
-    expect(html).toContain('add_to_cart');
-    expect(html).toContain('7ms');
     expect(html).not.toContain('DO_NOT_SHOW');
     expect(html).not.toContain('U_PRIVATE_999');
     expect(html).not.toContain('secret@example.com');

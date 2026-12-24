@@ -100,7 +100,7 @@ export function ExplorePanel({ profile, onCartChange, onExploreMenu }: Props) {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={`Search safe dishes in ${profile.city}...`}
+              placeholder={`Search dishes in ${profile.city}...`}
               aria-label="Search restaurants or dishes"
               className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-stone-line focus:outline-none focus:ring-2 focus:ring-spice/30"
             />
@@ -198,9 +198,8 @@ export function ExplorePanel({ profile, onCartChange, onExploreMenu }: Props) {
             <div key={r.id} className="bg-white rounded-2xl border border-stone-line p-3.5 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-bold text-sm flex items-center gap-1.5 truncate">
+                  <div className="font-bold text-sm truncate">
                     {r.name}
-                    <span className="font-mono text-[10px] font-normal text-ink-muted">{r.id}</span>
                   </div>
                   <div className="text-[11px] text-ink-muted flex items-center gap-2 mt-0.5 flex-wrap">
                     <span>{r.cuisine}</span>

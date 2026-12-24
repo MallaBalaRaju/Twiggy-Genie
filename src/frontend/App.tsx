@@ -12,6 +12,8 @@ import {
   AlertCircle,
   X,
   Activity,
+  ChevronDown,
+  MessageSquare,
 } from 'lucide-react';
 import {
   api,
@@ -37,12 +39,76 @@ import { CartPanel } from './components/CartPanel';
 import { OrdersPanel } from './components/OrdersPanel';
 import { ExplorePanel } from './components/ExplorePanel';
 
-const STARTER_PROMPTS = [
-  'Order something spicy under ₹300 that arrives in 30 minutes',
-  'Suggest a light Jain lunch under ₹400',
-  'Find me a high-rated restaurant nearby',
-  'Something nice',
-];
+const TOOL_PROGRESS_LABELS: Record<string, string> = {
+  search_restaurants: 'Searching restaurants matching your profile...',
+  get_menu: 'Checking menu & dietary preferences...',
+  add_to_cart: 'Adding dish to your cart...',
+  update_cart_item: 'Updating cart quantity...',
+  remove_cart_item: 'Removing dish from cart...',
+  view_cart: 'Checking your cart totals...',
+  preview_order: 'Reviewing totals & safety rules...',
+  place_order: 'Placing your simulated order...',
+  track_order: 'Checking live order status...',
+  cancel_order: 'Updating order cancellation...',
+};
+
+/** Local IST time-of-day meal suggestions — zero external API calls. */
+export function getTimeOfDayPrompts(budget: number, now: Date = new Date()): {
+  label: string;
+  prompts: string[];
+} {
+  const istHour = Number(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      hour12: false,
+    }).format(now),
+  ) % 24;
+
+  const cap = Math.min(350, Math.max(150, budget));
+  if (istHour >= 6 && istHour < 11) {
+    return {
+      label: 'Morning picks',
+      prompts: [
+        `Find a quick South Indian breakfast under ₹${cap}`,
+        `Light meal under ₹${cap} in 30 minutes`,
+        'Kuch mild breakfast batao nearby',
+        'Find me a high-rated restaurant nearby',
+      ],
+    };
+  }
+  if (istHour >= 11 && istHour < 16) {
+    return {
+      label: 'Lunch picks',
+      prompts: [
+        `Find a spicy lunch under ₹${cap} arriving in 30 minutes`,
+        `Suggest a light Jain lunch under ₹${Math.min(400, Math.max(200, budget))}`,
+        'Kuch spicy aur quick lunch batao under ₹300',
+        'Find me a high-rated restaurant nearby',
+      ],
+    };
+  }
+  if (istHour >= 16 && istHour < 19) {
+    return {
+      label: 'Evening snacks',
+      prompts: [
+        `Street food or a snack under ₹${Math.min(250, cap)}`,
+        'Something sweet under ₹200',
+        'Chai ke saath kuch spicy snack batao',
+        'Find me a high-rated restaurant nearby',
+      ],
+    };
+  }
+  return {
+    label: istHour >= 22 || istHour < 6 ? 'Late-night picks' : 'Dinner picks',
+    prompts: [
+      `Find a spicy dinner under ₹${cap} arriving in 30 minutes`,
+      `Suggest a high-rated meal under ₹${Math.min(450, Math.max(250, budget))}`,
+      'Kuch tasty aur quick dinner batao under ₹350',
+      'Find me a high-rated restaurant nearby',
+    ],
+  };
+}
 
 export function App() {
   const [booting, setBooting] = useState(true);
@@ -59,6 +125,7 @@ export function App() {
 
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
+  const [progressLabel, setProgressLabel] = useState<string | null>(null);
   const [waitStatus, setWaitStatus] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
 
@@ -67,6 +134,7 @@ export function App() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [menuRestaurantId, setMenuRestaurantId] = useState<string | null>(null);
   const [showEvalTrace, setShowEvalTrace] = useState(false);
+  const [chatsMenuOpen, setChatsMenuOpen] = useState(false);
 
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -121,6 +189,8 @@ export function App() {
     if (!message || streaming) return;
     setInput('');
     setChatError(null);
+    setProgressLabel('Understanding your request...');
+    setMobileView('chat');
     setStreaming(true);
 
     const userMsg: ChatMessage = { role: 'user', content: message, tool_trace: [] };
@@ -137,6 +207,9 @@ export function App() {
       onStatus: (st) => {
         setWaitStatus(st.message);
       },
+      onToolCall: (call) => {
+        setProgressLabel(TOOL_PROGRESS_LABELS[call.name] ?? 'Working on your request...');
+      },
       onToolResult: (entry) => {
         setWaitStatus(null);
         liveTrace.push(entry);
@@ -151,6 +224,7 @@ export function App() {
       },
       onDelta: (chunk) => {
         setWaitStatus(null);
+        setProgressLabel(null);
         liveText += chunk;
         setMessages((prev) => {
           const next = [...prev];
@@ -180,6 +254,7 @@ export function App() {
       },
       onDone: async (payload) => {
         setWaitStatus(null);
+        setProgressLabel(null);
         setMessages((prev) => {
           const next = [...prev];
           next[next.length - 1] = {
@@ -196,6 +271,7 @@ export function App() {
       },
       onError: (err) => {
         setWaitStatus(null);
+        setProgressLabel(null);
         setChatError(err.message);
         setMessages((prev) => {
           const next = [...prev];
@@ -255,15 +331,15 @@ export function App() {
           <div className="min-w-0">
             <div className="font-extrabold text-sm leading-tight flex items-center gap-2">
               Twiggy Genie
-              <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cream border border-stone-line text-ink-muted">
-                <Sparkles className="w-2.5 h-2.5 text-spice" /> Simulated
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cream border border-stone-line text-ink-muted">
+                <Sparkles className="w-2.5 h-2.5 text-spice" aria-hidden="true" /> Simulated
               </span>
             </div>
-            <div className="text-[11px] text-ink-muted truncate">
-              {llmStatus?.configured
-                ? `${llmStatus.provider} · ${llmStatus.model}`
-                : 'LLM key not set (Explore/Cart/MCP active)'}
-            </div>
+            {llmStatus && !llmStatus.configured && (
+              <div className="text-[11px] text-ink-muted truncate">
+                AI chat not configured (Explore, Cart & MCP active)
+              </div>
+            )}
           </div>
         </div>
 
@@ -334,20 +410,66 @@ export function App() {
       <div className="flex-1 flex min-h-0">
         {/* Left: Genie Chat */}
         <main className={`${mobileView === 'side' ? 'hidden md:flex' : 'flex'} flex-1 flex-col min-w-0 bg-cream`}>
-          {/* Session bar */}
-          <div className="px-4 py-2 border-b border-stone-line/70 flex items-center gap-2 overflow-x-auto bg-white/60 scrollbar-thin">
-            <button
-              type="button"
-              onClick={startNewChat}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-spice-soft text-spice-dark text-xs font-semibold shrink-0 hover:bg-spice/15"
-            >
-              <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" /> New
-            </button>
+          {/* Clean conversation switcher bar (dropdown avoids crowding) */}
+          <div className="px-4 py-2 border-b border-stone-line/80 flex items-center justify-between gap-2 bg-white/80">
+            <div className="flex items-center gap-2 min-w-0 relative">
+              <button
+                type="button"
+                onClick={startNewChat}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-spice-soft text-spice-dark text-xs font-semibold shrink-0 hover:bg-spice/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spice/40"
+              >
+                <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                New chat
+              </button>
+
+              {sessions.length > 0 && (
+                <div className="relative min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setChatsMenuOpen((v) => !v)}
+                    aria-expanded={chatsMenuOpen}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-stone-line bg-white hover:bg-cream text-xs font-medium text-ink max-w-[200px] sm:max-w-[260px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spice/40"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {sessions.find((s) => s.id === activeSessionId)?.title ?? 'Past chats'}
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" />
+                  </button>
+                  {chatsMenuOpen && (
+                    <div
+                      className="absolute left-0 top-full mt-1.5 w-64 max-h-72 overflow-y-auto rounded-2xl bg-white border border-stone-line shadow-lg z-30 p-1.5 scrollbar-thin"
+                      role="menu"
+                    >
+                      {sessions.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openSession(s.id);
+                            setChatsMenuOpen(false);
+                          }}
+                          className={`w-full text-left px-3 py-2 rounded-xl text-xs truncate transition-colors ${
+                            activeSessionId === s.id
+                              ? 'bg-spice-soft text-spice-dark font-semibold'
+                              : 'text-ink hover:bg-cream'
+                          }`}
+                        >
+                          {s.title}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => setShowEvalTrace((v) => !v)}
               aria-pressed={showEvalTrace}
-              className={`sm:hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold shrink-0 border ${
+              className={`sm:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold shrink-0 border ${
                 showEvalTrace
                   ? 'bg-spice-soft border-spice/40 text-spice-dark'
                   : 'bg-white border-stone-line text-ink-muted'
@@ -355,54 +477,56 @@ export function App() {
             >
               <Activity className="w-3 h-3" aria-hidden="true" /> Trace
             </button>
-            {sessions.slice(0, 6).map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => openSession(s.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs truncate max-w-[160px] shrink-0 border ${
-                  activeSessionId === s.id
-                    ? 'bg-white border-spice/40 text-ink font-semibold'
-                    : 'bg-transparent border-transparent text-ink-muted hover:bg-white'
-                }`}
-              >
-                {s.title}
-              </button>
-            ))}
           </div>
 
           {/* Messages */}
           <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4 scrollbar-thin">
-            {messages.length === 0 ? (
-              <div className="max-w-xl mx-auto pt-8 text-center space-y-5">
-                <div className="inline-flex w-12 h-12 rounded-2xl bg-spice-soft text-spice items-center justify-center">
-                  <Sparkles className="w-6 h-6" />
+            {messages.length === 0 ? (() => {
+              const tod = getTimeOfDayPrompts(profile.default_budget);
+              const dedupAl = Array.from(
+                new Set(profile.allergens.map((a) => a.trim().toLowerCase().replace(/_/g, ' '))),
+              );
+              return (
+                <div className="max-w-xl mx-auto pt-6 sm:pt-10 text-center space-y-5">
+                  <div className="inline-flex w-12 h-12 rounded-2xl bg-spice-soft border border-spice/15 text-spice items-center justify-center">
+                    <Sparkles className="w-6 h-6" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-2">
+                    <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
+                      What are you craving in {profile.city}?
+                    </h2>
+                    <p className="text-sm text-ink-muted leading-relaxed">
+                      Order in English or Hinglish. Results match your <strong>{profile.diet}</strong> profile
+                      {dedupAl.length > 0 ? ` and exclude listed ${dedupAl.join(', ')}` : ''}.
+                      Kitchen cross-contact is not tracked.
+                    </p>
+                  </div>
+                  <div className="space-y-2 text-left">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted px-1">
+                      {tod.label}
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      {tod.prompts.map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => handleSend(p)}
+                          className="p-3.5 rounded-2xl bg-white border border-stone-line hover:border-spice/60 hover:shadow-[0_4px_12px_rgba(217,93,36,0.08)] text-[13px] font-medium text-ink transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spice/40"
+                        >
+                          “{p}”
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-xl font-extrabold tracking-tight">What are you craving in {profile.city}?</h2>
-                  <p className="text-sm text-ink-muted mt-1.5">
-                    Tell me your mood, spice level, ETA, or budget. I enforce your <strong>{profile.diet}</strong> diet
-                    {profile.allergens.length > 0 ? ` and block ${profile.allergens.join(', ')}` : ''} on every search, add, and checkout.
-                  </p>
-                </div>
-                <div className="grid sm:grid-cols-2 gap-2.5 text-left">
-                  {STARTER_PROMPTS.map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => handleSend(p)}
-                      className="p-3.5 rounded-2xl bg-white border border-stone-line hover:border-spice/60 text-xs font-medium text-ink transition-colors"
-                    >
-                      “{p}”
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
+              );
+            })() : (
               <div className="max-w-3xl mx-auto space-y-4">
                 {messages.map((m, idx) => {
-                  const hasCards =
-                    m.role === 'assistant' && extractRestaurantsFromTrace(m.tool_trace).length > 0;
+                  const matchedCards =
+                    m.role === 'assistant' ? extractRestaurantsFromTrace(m.tool_trace) : [];
+                  const cardNames = matchedCards.map((c) => c.restaurant.name);
+                  const hasCards = matchedCards.length > 0;
                   return (
                     <div key={idx} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                       <div
@@ -415,11 +539,15 @@ export function App() {
                         {m.role === 'user' ? (
                           <div className="whitespace-pre-wrap">{m.content}</div>
                         ) : m.content ? (
-                          <MarkdownMessage content={m.content} stripTables={hasCards} />
+                          <MarkdownMessage
+                            content={m.content}
+                            stripTables={hasCards}
+                            dedupeRestaurantNames={cardNames}
+                          />
                         ) : m.streaming ? (
                           <div className="flex items-center gap-2 text-ink-muted text-xs py-1" aria-live="polite">
                             <Sparkles className="w-3.5 h-3.5 text-spice animate-pulse" aria-hidden="true" />
-                            <span>Checking live restaurants and safety rules...</span>
+                            <span>{progressLabel ?? 'Searching restaurants and checking preferences...'}</span>
                           </div>
                         ) : null}
                         {m.role === 'assistant' && m.tool_trace.length > 0 && (
@@ -542,6 +670,8 @@ export function App() {
                   setRightTab('orders');
                   api.me().then((r) => setPreferences(r.preferences)).catch(() => {});
                 }}
+                onBrowseExplore={() => setRightTab('explore')}
+                onQuickPrompt={(prompt) => handleSend(prompt)}
               />
             )}
             {rightTab === 'orders' && (

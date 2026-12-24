@@ -119,7 +119,7 @@ Audited directly from `data/dataset/` (120 restaurants, 3,000 dishes, 40 intents
 
 ```bash
 npm run typecheck     # Client + server TypeScript strict check
-npm test              # 51 automated tests (10 files: auth, commerce, confirmation, injection, MCP, orchestrator, 429/tokens, security hardening, eval assertions, UI Markdown/cards/trace)
+npm test              # 52 automated tests (10 files: auth, commerce, confirmation, injection, MCP, orchestrator, 429/tokens, security hardening, eval assertions, UI cards/dedup/cart/trace)
 npm run build         # Production Vite SPA + compiled Express server
 npm run smoke:mcp     # Live HTTP MCP client end-to-end smoke test
 npm run eval          # M6 live-LLM eval against all 40 official intents (supports --ids=... --out=... --resume)
@@ -132,22 +132,23 @@ npm run eval          # M6 live-LLM eval against all 40 official intents (suppor
   - All commerce domain services & guardrails (diet, allergen aliases + caution, ETA, budget, `>₹2,000` double ack, injection scrubbing, atomic single-use confirmation nonce, concurrency/idempotency)
   - Streamable HTTP `/mcp` with all 8 required tools + 2 cart mutation tools (`tests/mcp.test.ts` + `smoke-mcp.ts` passing)
   - Restart-safe order simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`)
-  - Token-budget & 429 resilience (`src/agent/rateLimiter.ts`: shared FIFO queue, 60s sliding TPM window, `Retry-After` / reset-header / decimal body-hint parsing, bounded exponential backoff + jitter, immediate halt on daily quota, compact LLM-only tool views with pagination, read-only dedup, friendly SSE waiting banner). Live `"Find me a high-rated restaurant nearby"` verified on Groq `openai/gpt-oss-120b` in `1,471ms` using `3,377` total tokens (HTTP `200`, no `429`).
+  - Token-budget & 429 resilience (`src/agent/rateLimiter.ts`: shared FIFO queue, 60s sliding TPM window, `Retry-After` / reset-header / decimal body-hint parsing, bounded exponential backoff + jitter, immediate halt on daily quota, compact LLM-only tool views with pagination, read-only dedup, friendly SSE waiting banner). Live `"Find me a high-rated restaurant nearby"` verified on Groq `openai/gpt-oss-120b` in `1,316ms` (`3,360` total tokens, concise 1-sentence intro with zero duplicate list/table).
   - **Security hardening** ([docs/SECURITY_REVIEW.md](./docs/SECURITY_REVIEW.md)): explicit `CORS_ORIGIN` allowlist (no wildcard/reflected credentials in production), SPA-compatible Helmet CSP (`object-src 'none'`, `frame-ancestors 'none'`), `256kb` JSON limit, auth brute-force limiter (`20/min`), SSE per-user cap (`10`), sentence-level prompt-injection scrubbing, sanitized chat `tool_trace`, secret-free error logs.
-  - React/Vite Genie UI (preserved **light** cream/white/burnt-orange/charcoal palette): Quick Sandbox/Auth, Profile Drawer, Streaming Chat (concise natural text — restaurant Markdown tables stripped when verified cards render), refined `RestaurantCards` (original cuisine icons, price band `₹–₹₹₹`, rating, ETA, distance, deduplicated allergen badges, dish-level scope caveat, `Scrubbed` badge), optional **`Eval Trace`** header toggle (OFF by default; sanitized name/status/latency only), paginated `RestaurantMenuDrawer`, Live Cart, G3 SSE Order Tracker, G2 Order Memory, paginated Explore tab.
-  - Automated test suite: **10 test files, 51/51 tests passing**
+  - React/Vite Genie UI (preserved **light** cream/white/burnt-orange/charcoal palette; clean header with **`Simulated`** badge and no provider/model label): Quick Sandbox/Auth, Profile Drawer, **Chats dropdown switcher**, **IST time-of-day starter suggestions** (zero external APIs), **English & Hinglish chat support**, human-readable streaming progress labels, concise chat prose (duplicate restaurant tables and bullet lists stripped when cards render), customer-clean `RestaurantCards` (no raw `R001`/`D0001` IDs, original cuisine icons, price tier `₹–₹₹₹`, rating, ETA, distance, deduplicated `unlisted:` allergen badges, explicit *"kitchen cross-contact is not tracked"* caveat, `Description filtered` badge), optional **`Eval Trace`** toggle (OFF by default; sanitized name/status/latency only), paginated `RestaurantMenuDrawer`, actionable **empty Cart state** with profile filters & budget remaining, G3 SSE Order Tracker, G2 Order Memory, paginated Explore tab.
+  - Automated test suite: **10 test files, 52/52 tests passing**
 - **In Progress / Pending User Input:**
-  - Interactive browser click-through review (Chrome remote debugging was disabled locally; please inspect `http://localhost:3000` directly)
+  - Interactive browser click-through & 3–4 demo screenshots at mobile/tablet/desktop (Chrome remote debugging `DevToolsActivePort` was unavailable locally; please capture manually at `http://localhost:3000` or enable remote debugging)
   - Public cloud deployment (see [docs/DEPLOYMENT_AND_PUBLISH.md](./docs/DEPLOYMENT_AND_PUBLISH.md) for Railway Free + `/data` volume assessment & exact steps) — awaiting user approval & rotated Groq key
 
 ## Real Eval Metrics (M6 — Groq `openai/gpt-oss-120b`)
 - **Preserved baseline 40-intent run:** [baseline-2026-12-23.md](./evals/reports/baseline-2026-12-23.md) · [latest.json](./evals/reports/latest.json)
   - Generated: `2026-12-23T19:53:48.140Z` (all 40 official intents, fresh isolated user/profile per intent)
   - **Task success:** **37 / 40 (92.5%)** · **Constraint violations:** **0** · Avg tool calls: **0.85**
-  - Latency: avg **14,044ms**, p95 **61,394ms** (incl. free-tier `8,000 TPM` pacing) · Tokens: **108,069 in / 13,895 out** · Cost: **unknown**
+  - Latency: avg **14,044ms**, p95 **61,394ms** (incl. free-tier `8,000 TPM` pacing) · Tokens: **108,069 in / 13,895 out**
+  - **Estimated cost (labeled estimate, not billing total):** **`~$0.0455` USD** for 40 intents calculated from published Groq `openai/gpt-oss-120b` list rates (`$0.33 / 1M input`, `$0.71 / 1M output` on groq.com: `$0.03566 + $0.00987`). Actual free-tier billing may be `$0.00`.
   - Original 3 failures (preserved unedited): **#10** & **#38** were assertion regex false negatives (model *did* call `search_restaurants`, reported no soy-free veg Chinese options, offered another cuisine); **#24** (Chennai) was a genuine model miss (`0` tool calls, replied *"Sure! How many Chinese dishes..."*).
 - **Targeted re-test after prompt + assertion fixes (`#10`, `#24`, `#38`):** [targeted-10-24-38.md](./evals/reports/targeted-10-24-38.md) · [targeted-10-24-38.json](./evals/reports/targeted-10-24-38.json)
-  - Generated: `2026-12-24T14:21:15.994Z` · **3 / 3 PASS**, **0 constraint violations**, `1` tool call (`search_restaurants`) on all three, avg latency **1,870ms**, tokens **6,272 in / 1,065 out**.
+  - Generated: `2026-12-24T14:21:15.994Z` · **3 / 3 PASS**, **0 constraint violations**, `1` tool call (`search_restaurants`) on all three, avg latency **1,870ms**, tokens **6,272 in / 1,065 out** (**est. `~$0.00283` USD** at published Groq list rates).
   - Residual phrasing quirk disclosed honestly: `#10` & `#38` echoed `"Seafood, or Chinese (non-vegetarian/non-soy)"` from the prompt's dataset cuisine list (backend still blocks nonveg & soy dishes). Full 40-intent re-run optional before submission.
 
 ## Deployment & Publish Guide
