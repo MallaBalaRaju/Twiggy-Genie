@@ -156,10 +156,10 @@ export function RestaurantMenuDrawer({ restaurantId, profile, cart, onClose, onC
     >
       <div className="w-full max-w-lg bg-white h-full shadow-2xl border-l border-stone-line flex flex-col">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-stone-line flex items-start justify-between gap-3 bg-white">
+        <div className="px-3 sm:px-5 py-4 border-b border-stone-line flex items-start justify-between gap-3 bg-white">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="font-extrabold text-base text-ink truncate">
+              <h2 className="font-extrabold text-base text-ink [overflow-wrap:anywhere]">
                 {restaurant?.name ?? 'Loading menu...'}
               </h2>
               {restaurant && !restaurant.is_open && (
@@ -194,7 +194,7 @@ export function RestaurantMenuDrawer({ restaurantId, profile, cart, onClose, onC
         </div>
 
         {/* Safety & search bar */}
-        <div className="px-5 py-3 border-b border-stone-line bg-cream/60 space-y-2.5">
+        <div className="px-3 sm:px-5 py-3 border-b border-stone-line bg-cream/60 space-y-2.5">
           <div className="flex items-start gap-2 text-[11px] text-cardamom bg-cardamom-soft border border-cardamom/20 rounded-xl px-3 py-2">
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
@@ -224,7 +224,7 @@ export function RestaurantMenuDrawer({ restaurantId, profile, cart, onClose, onC
             }}
             className="flex gap-2"
           >
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={searchText}
@@ -244,7 +244,7 @@ export function RestaurantMenuDrawer({ restaurantId, profile, cart, onClose, onC
         </div>
 
         {/* Dish list */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-2.5 scrollbar-thin">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-2.5 scrollbar-thin">
           {conflict && (
             <div
               className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-2"
@@ -305,9 +305,9 @@ export function RestaurantMenuDrawer({ restaurantId, profile, cart, onClose, onC
               return (
                 <div
                   key={d.id}
-                  className="rounded-2xl border border-stone-line bg-white hover:border-spice/40 p-3.5 flex items-start justify-between gap-3 transition-colors"
+                  className="rounded-2xl border border-stone-line bg-white hover:border-spice/40 p-3.5 flex flex-wrap items-start justify-between gap-3 transition-colors"
                 >
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 flex-1 basis-36 space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
                         className={`w-2.5 h-2.5 rounded-full shrink-0 ${
@@ -319,7 +319,7 @@ export function RestaurantMenuDrawer({ restaurantId, profile, cart, onClose, onC
                         }`}
                         title={d.veg_type}
                       />
-                      <span className="font-semibold text-sm text-ink">{d.name}</span>
+                      <span className="font-semibold text-sm text-ink [overflow-wrap:anywhere]">{d.name}</span>
                       {d.jain_friendly && (
                         <span className="px-1.5 py-0.5 rounded bg-cardamom-soft text-cardamom text-[10px] font-bold">
                           Jain
@@ -413,7 +413,7 @@ export function RestaurantMenuDrawer({ restaurantId, profile, cart, onClose, onC
         </div>
 
         {/* Pagination footer */}
-        <div className="px-5 py-3 border-t border-stone-line bg-white flex items-center justify-between gap-2 text-xs">
+        <div className="px-3 sm:px-5 py-3 border-t border-stone-line bg-white flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-ink-muted">
             {totalDishes > 0
               ? `Showing ${offset + 1}–${Math.min(offset + dishes.length, totalDishes)} of ${totalDishes} matching dishes`

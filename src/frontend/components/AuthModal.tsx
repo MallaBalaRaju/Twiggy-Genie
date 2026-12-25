@@ -81,13 +81,13 @@ export function AuthModal({ onAuthenticated }: Props) {
     <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-cream">
       <div className="w-full max-w-4xl grid md:grid-cols-5 bg-white rounded-3xl border border-stone-line shadow-sm overflow-hidden">
         {/* Left brand panel */}
-        <div className="md:col-span-2 bg-[#1F1A17] text-[#FAF7F2] p-7 sm:p-9 flex flex-col justify-between">
+        <div className="md:col-span-2 bg-[#1F1A17] text-[#FAF7F2] p-4 sm:p-9 flex flex-col justify-between">
           <div>
             <div className="inline-flex items-center gap-2 text-xs font-medium tracking-wide uppercase px-3 py-1 rounded-full bg-white/10 text-[#FDBA8C]">
               <Sparkles className="w-3.5 h-3.5" />
               Simulated Ordering
             </div>
-            <h1 className="mt-5 text-3xl font-extrabold tracking-tight leading-tight flex items-center gap-2">
+            <h1 className="mt-5 text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight flex items-center gap-2">
               <span className="inline-flex w-9 h-9 rounded-xl bg-spice items-center justify-center">
                 <Flame className="w-5 h-5 text-white" />
               </span>
@@ -111,7 +111,7 @@ export function AuthModal({ onAuthenticated }: Props) {
         </div>
 
         {/* Right auth form */}
-        <div className="md:col-span-3 p-7 sm:p-9">
+        <div className="md:col-span-3 p-4 sm:p-9">
           <div className="flex gap-1 p-1 bg-cream rounded-xl border border-stone-line mb-6" role="tablist">
             {(
               [
@@ -186,7 +186,7 @@ export function AuthModal({ onAuthenticated }: Props) {
 
             {(mode === 'demo' || mode === 'signup') && (
               <>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-ink-muted mb-1">City</label>
                     <select
@@ -236,7 +236,7 @@ export function AuthModal({ onAuthenticated }: Props) {
 
                 <div>
                   <label className="block text-xs font-semibold text-ink-muted mb-1.5">Diet restriction</label>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {DIETS.map((d) => (
                       <button
                         key={d}

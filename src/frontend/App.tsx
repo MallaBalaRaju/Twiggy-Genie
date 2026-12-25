@@ -321,9 +321,9 @@ export function App() {
   const cartCount = cart?.item_count ?? 0;
 
   return (
-    <div className="h-screen flex flex-col bg-cream overflow-hidden">
+    <div className="h-dvh flex flex-col bg-cream overflow-hidden min-w-0">
       {/* Top header */}
-      <header className="h-15 shrink-0 bg-white border-b border-stone-line px-4 flex items-center justify-between gap-3">
+      <header className="min-h-15 shrink-0 bg-white border-b border-stone-line px-2 sm:px-4 py-2 flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-spice text-white flex items-center justify-center shrink-0">
             <Flame className="w-4 h-4" />
@@ -343,7 +343,7 @@ export function App() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => setShowEvalTrace((v) => !v)}
@@ -362,7 +362,7 @@ export function App() {
           <button
             type="button"
             onClick={() => setProfileOpen(true)}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-cream hover:bg-cream-deep border border-stone-line text-xs font-medium"
+            className="inline-flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-xl bg-cream hover:bg-cream-deep border border-stone-line text-xs font-medium"
           >
             <User className="w-3.5 h-3.5 text-spice" />
             <span className="hidden sm:inline font-semibold">{profile.city}</span>
@@ -370,7 +370,7 @@ export function App() {
               {profile.diet}
             </span>
             {profile.allergens.length > 0 && (
-              <span className="hidden md:inline px-1.5 py-0.5 rounded-md bg-red-50 text-red-700 text-[11px] font-medium">
+              <span className="hidden xl:inline max-w-40 [overflow-wrap:anywhere] px-1.5 py-0.5 rounded-md bg-red-50 text-red-700 text-[11px] font-medium">
                 No {Array.from(new Set(profile.allergens.map((a) => a.trim().toLowerCase().replace(/_/g, ' ')))).join(', ')}
               </span>
             )}
@@ -389,7 +389,7 @@ export function App() {
       </header>
 
       {/* Mobile switcher */}
-      <div className="md:hidden flex border-b border-stone-line bg-white text-xs font-semibold">
+      <div className="lg:hidden flex border-b border-stone-line bg-white text-xs font-semibold">
         <button
           type="button"
           onClick={() => setMobileView('chat')}
@@ -407,9 +407,9 @@ export function App() {
       </div>
 
       {/* Main split workspace */}
-      <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex min-h-0 min-w-0">
         {/* Left: Genie Chat */}
-        <main className={`${mobileView === 'side' ? 'hidden md:flex' : 'flex'} flex-1 flex-col min-w-0 bg-cream`}>
+        <main className={`${mobileView === 'side' ? 'hidden lg:flex' : 'flex'} flex-1 flex-col min-w-0 bg-cream`}>
           {/* Clean conversation switcher bar (dropdown avoids crowding) */}
           <div className="px-4 py-2 border-b border-stone-line/80 flex items-center justify-between gap-2 bg-white/80">
             <div className="flex items-center gap-2 min-w-0 relative">
@@ -428,7 +428,7 @@ export function App() {
                     type="button"
                     onClick={() => setChatsMenuOpen((v) => !v)}
                     aria-expanded={chatsMenuOpen}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-stone-line bg-white hover:bg-cream text-xs font-medium text-ink max-w-[200px] sm:max-w-[260px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spice/40"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-stone-line bg-white hover:bg-cream text-xs font-medium text-ink max-w-full w-full sm:max-w-[260px] min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spice/40"
                   >
                     <MessageSquare className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" />
                     <span className="truncate">
@@ -438,7 +438,7 @@ export function App() {
                   </button>
                   {chatsMenuOpen && (
                     <div
-                      className="absolute left-0 top-full mt-1.5 w-64 max-h-72 overflow-y-auto rounded-2xl bg-white border border-stone-line shadow-lg z-30 p-1.5 scrollbar-thin"
+                      className="absolute left-0 top-full mt-1.5 w-64 max-w-[calc(100vw-2rem)] max-h-72 overflow-y-auto rounded-2xl bg-white border border-stone-line shadow-lg z-30 p-1.5 scrollbar-thin"
                       role="menu"
                     >
                       {sessions.map((s) => (
@@ -480,7 +480,7 @@ export function App() {
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4 scrollbar-thin">
+          <div className="flex-1 min-w-0 overflow-y-auto px-2 sm:px-6 py-5 space-y-4 scrollbar-thin">
             {messages.length === 0 ? (() => {
               const tod = getTimeOfDayPrompts(profile.default_budget);
               const dedupAl = Array.from(
@@ -530,10 +530,10 @@ export function App() {
                   return (
                     <div key={idx} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                       <div
-                        className={`rounded-2xl px-4 py-3.5 text-sm leading-relaxed ${
+                        className={`rounded-2xl min-w-0 px-3 sm:px-4 py-3.5 text-sm leading-relaxed [overflow-wrap:anywhere] ${
                           m.role === 'user'
                             ? 'max-w-[85%] bg-[#1F1A17] text-white shadow-xs'
-                            : 'w-full max-w-[98%] bg-white border border-stone-line text-ink shadow-[0_1px_3px_rgba(28,25,23,0.04)]'
+                            : 'w-full max-w-full bg-white border border-stone-line text-ink shadow-[0_1px_3px_rgba(28,25,23,0.04)]'
                         }`}
                       >
                         {m.role === 'user' ? (
@@ -613,13 +613,13 @@ export function App() {
                 onChange={(e) => setInput(e.target.value)}
                 disabled={streaming}
                 placeholder='Ask Genie e.g. "spicy veg under ₹300"...'
-                className="flex-1 px-4 py-3 text-sm rounded-2xl border border-stone-line bg-cream/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-spice/30 focus:border-spice disabled:opacity-60"
+                className="flex-1 min-w-0 px-3 sm:px-4 py-3 text-sm rounded-2xl border border-stone-line bg-cream/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-spice/30 focus:border-spice disabled:opacity-60"
               />
               <button
                 type="submit"
                 disabled={streaming || !input.trim()}
                 aria-label="Send message"
-                className="px-4 py-3 rounded-2xl bg-spice hover:bg-spice-dark text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="shrink-0 px-3 sm:px-4 py-3 rounded-2xl bg-spice hover:bg-spice-dark text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <Send className="w-4 h-4" />
               </button>
@@ -630,8 +630,8 @@ export function App() {
         {/* Right: Cart / Orders / Explore */}
         <aside
           className={`${
-            mobileView === 'chat' ? 'hidden md:flex' : 'flex'
-          } w-full md:w-[390px] lg:w-[420px] shrink-0 flex-col bg-white border-l border-stone-line min-h-0`}
+            mobileView === 'chat' ? 'hidden lg:flex' : 'flex'
+          } w-full lg:w-[360px] xl:w-[420px] shrink-0 flex-col bg-white border-l border-stone-line min-h-0`}
         >
           <div className="grid grid-cols-3 border-b border-stone-line text-xs font-semibold">
             {(

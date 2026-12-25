@@ -43,3 +43,9 @@
 .scrollbar-thin::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* Use the actual chat content width, not the screen breakpoint. This keeps
+   cards readable when a desktop side panel or browser zoom reduces space. */
+.restaurant-card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}

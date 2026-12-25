@@ -194,8 +194,8 @@ export function CartPanel({
         {/* Restaurant header (no internal ID shown) */}
         <div className="bg-cream rounded-2xl p-3.5 border border-stone-line">
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="font-bold text-sm truncate">{cart?.restaurant_name}</div>
+            <div className="min-w-0 flex-1 basis-28">
+              <div className="font-bold text-sm [overflow-wrap:anywhere]">{cart?.restaurant_name}</div>
               <div className="text-xs text-ink-muted flex items-center gap-1.5 mt-1">
                 <Clock className="w-3.5 h-3.5 text-spice" aria-hidden="true" />
                 <span>Est. {cart?.eta_minutes} min delivery</span>
@@ -229,9 +229,9 @@ export function CartPanel({
           {items.map((it) => (
             <div
               key={it.dish_id}
-              className="bg-white rounded-2xl p-3 border border-stone-line flex items-center justify-between gap-3"
+              className="bg-white rounded-2xl p-3 border border-stone-line flex flex-wrap items-center justify-between gap-3"
             >
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1 basis-28">
                 <div className="flex items-center gap-1.5">
                   <span
                     className={`w-2.5 h-2.5 rounded-full shrink-0 ${
@@ -243,13 +243,13 @@ export function CartPanel({
                     }`}
                     aria-label={it.veg_type}
                   />
-                  <span className="font-semibold text-sm truncate">{it.dish_name}</span>
+                  <span className="font-semibold text-sm [overflow-wrap:anywhere]">{it.dish_name}</span>
                 </div>
                 <div className="text-[11px] text-ink-muted mt-0.5">
                   ₹{it.unit_price} each{it.jain_friendly ? ' · Jain' : ''}
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
                 <div className="inline-flex items-center rounded-xl border border-stone-line bg-cream">
                   <button
                     type="button"

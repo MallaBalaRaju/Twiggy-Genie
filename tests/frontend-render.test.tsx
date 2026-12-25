@@ -135,8 +135,11 @@ describe('Frontend Markdown, Restaurant Cards, Cart & Eval Trace Rendering', () 
       React.createElement(RestaurantCards, { trace, onExploreMenu: () => {} }),
     );
     expect(html).toContain('Chaat Hub 1');
-    expect(html).toContain('₹₹');
-    expect(html).toContain('₹₹₹');
+    expect(html).toContain('restaurant-card-grid');
+    expect(html).not.toContain('Price tier');
+    expect(html).toContain('₹343');
+    expect(html).not.toContain('₹₹');
+    expect(html).not.toContain('₹₹₹');
     expect(html).toContain('<svg'); // original cuisine icon
     expect(html).not.toContain('<img'); // zero fabricated photos
     expect(html).not.toContain('R001'); // no raw internal restaurant IDs on customer cards

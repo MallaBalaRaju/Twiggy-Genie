@@ -6,7 +6,7 @@
 - Streamable HTTP MCP: https://13.232.255.233/mcp (requires bearer token)
 - Health check: https://13.232.255.233/api/health
 - Source: https://github.com/MallaBalaRaju/Twiggy-Genie
-- Deployed application commit: 0ebd08936a668d810383024f141c5e8976677f97
+- Initial deployed application commit: 0ebd08936a668d810383024f141c5e8976677f97
 
 All orders and payments are simulated. The deployment uses one Mumbai EC2 t3.small instance, Standard CPU credit mode, 20 GB encrypted gp3 EBS storage, and one static public IPv4 address. No autoscaling, NAT gateway, load balancer, or Kubernetes cluster is required.
 
@@ -22,7 +22,7 @@ The Groq API key and JWT signing secret are protected server-side environment se
 - Live MCP smoke: all 10 tools passed, including explicit confirmation and rejection of reused confirmation.
 - Browser sandbox: actual Groq chat returned matching restaurant cards; sanitized Eval Trace showed successful search.
 - Restart persistence: a cancelled simulated test order remained accessible after service restart.
-- Preserved M6 local evaluation: 40/40 intents passed with zero measured constraint violations. The subsequent UI regression suite passed 63/63 tests; typecheck and build passed.
+- Preserved M6 local evaluation: 40/40 intents passed with zero measured constraint violations. The subsequent UI regression suite passed 63/63 tests; typecheck and build passed. Responsive card checks at ten widths (320–1440 CSS px) and menu, cart and Explore checks at six widths found no horizontal page overflow.
 
 Reproduce the non-LLM endpoint and MCP checks:
 

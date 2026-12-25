@@ -23,12 +23,6 @@ export interface RestaurantCardMeta {
   excludedAllergens: string[];
 }
 
-function formatPriceBand(band?: number): string | null {
-  if (!band || !Number.isFinite(band) || band < 1) return null;
-  const clamped = Math.min(4, Math.max(1, Math.round(band)));
-  return '₹'.repeat(clamped);
-}
-
 function deduplicateAllergens(list: string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -105,40 +99,28 @@ export function RestaurantCards({ trace, onExploreMenu }: Props) {
         <span>Matched dishes only — kitchen cross-contact is not tracked</span>
       </div>
 
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="restaurant-card-grid grid gap-3">
         {cards.map(({ restaurant: r, effectiveDiet, excludedAllergens }) => {
           const sampleDishes = Array.isArray(r.sample_dishes) ? r.sample_dishes : [];
-          const priceTier = formatPriceBand(r.price_band);
 
           return (
             <article
               key={r.id}
-              className="rounded-2xl border border-stone-line bg-white hover:border-spice/50 shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:shadow-[0_6px_18px_rgba(217,93,36,0.09)] transition-all p-4 flex flex-col justify-between gap-3"
+              className="rounded-2xl border border-stone-line bg-white hover:border-spice/50 shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:shadow-[0_6px_18px_rgba(217,93,36,0.09)] transition-all min-w-0 p-3 sm:p-4 flex flex-col justify-between gap-3"
             >
               <div className="space-y-2.5">
                 {/* Header — no raw internal restaurant IDs in customer cards */}
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-start gap-2.5 min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-2.5">
+                  <div className="flex flex-1 items-start gap-2.5 min-w-0 basis-48">
                     <div className="w-9 h-9 rounded-xl bg-spice-soft border border-spice/15 flex items-center justify-center shrink-0 mt-0.5">
                       <CuisineIcon cuisine={r.cuisine} />
                     </div>
                     <div className="min-w-0">
-                      <h4 className="font-bold text-[14.5px] text-ink leading-snug truncate">
+                      <h4 className="font-bold text-[14.5px] text-ink leading-snug [overflow-wrap:anywhere]">
                         {r.name}
                       </h4>
                       <div className="text-[11.5px] text-ink-muted flex items-center gap-1.5 mt-0.5 flex-wrap">
                         <span>{r.cuisine}</span>
-                        {priceTier && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span
-                              className="font-mono font-semibold text-ink/85"
-                              aria-label={`Price tier ${r.price_band} of 3`}
-                            >
-                              {priceTier}
-                            </span>
-                          </>
-                        )}
                         {!r.is_open && (
                           <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-700 font-semibold text-[10px]">
                             Closed
@@ -204,7 +186,7 @@ export function RestaurantCards({ trace, onExploreMenu }: Props) {
                         key={d.id}
                         className="flex items-center justify-between gap-2 text-[11.5px]"
                       >
-                        <div className="flex items-center gap-1.5 min-w-0">
+                        <div className="flex flex-1 items-center gap-1.5 min-w-0 flex-wrap">
                           <span
                             className={`w-2 h-2 rounded-full shrink-0 ${
                               d.veg_type === 'veg'
@@ -215,7 +197,7 @@ export function RestaurantCards({ trace, onExploreMenu }: Props) {
                             }`}
                             aria-label={d.veg_type}
                           />
-                          <span className="truncate text-ink font-medium">{d.name}</span>
+                          <span className="text-ink font-medium min-w-0 [overflow-wrap:anywhere]">{d.name}</span>
                           {d.jain_friendly && (
                             <span className="text-[9.5px] font-bold text-cardamom shrink-0">
                               JAIN

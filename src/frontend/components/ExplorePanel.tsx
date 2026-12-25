@@ -100,8 +100,8 @@ export function ExplorePanel({ profile, onCartChange, onExploreMenu }: Props) {
         }}
         className="p-3.5 border-b border-stone-line bg-white space-y-2"
       >
-        <div className="flex gap-2">
-          <div className="relative flex-1">
+        <div className="flex gap-2 flex-wrap">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               value={query}
@@ -118,7 +118,7 @@ export function ExplorePanel({ profile, onCartChange, onExploreMenu }: Props) {
             Go
           </button>
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,90px),1fr))] gap-2">
           <input
             type="text"
             inputMode="numeric"
@@ -130,13 +130,13 @@ export function ExplorePanel({ profile, onCartChange, onExploreMenu }: Props) {
             }}
             placeholder="Max ₹"
             aria-label="Maximum dish price"
-            className="px-2.5 py-1.5 text-[11px] font-mono rounded-lg border border-stone-line focus:outline-none focus:ring-2 focus:ring-spice/30"
+            className="min-w-0 w-full px-2.5 py-1.5 text-[11px] font-mono rounded-lg border border-stone-line focus:outline-none focus:ring-2 focus:ring-spice/30"
           />
           <select
             value={minSpice}
             onChange={(e) => setMinSpice(e.target.value)}
             aria-label="Minimum spice level"
-            className="px-2 py-1.5 text-[11px] rounded-lg border border-stone-line bg-white"
+            className="min-w-0 w-full px-2 py-1.5 text-[11px] rounded-lg border border-stone-line bg-white"
           >
             <option value="">Any spice</option>
             <option value="3">Spice ≥ 3</option>
@@ -149,7 +149,7 @@ export function ExplorePanel({ profile, onCartChange, onExploreMenu }: Props) {
             onChange={(e) => setMaxEta(e.target.value)}
             placeholder="Max ETA m"
             aria-label="Maximum ETA in minutes"
-            className="px-2.5 py-1.5 text-[11px] font-mono rounded-lg border border-stone-line"
+            className="min-w-0 w-full px-2.5 py-1.5 text-[11px] font-mono rounded-lg border border-stone-line"
           />
         </div>
       </form>
@@ -164,7 +164,7 @@ export function ExplorePanel({ profile, onCartChange, onExploreMenu }: Props) {
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{conflict.message}</span>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => quickAdd(conflict.dishId, true)}
@@ -207,9 +207,9 @@ export function ExplorePanel({ profile, onCartChange, onExploreMenu }: Props) {
         ) : (
           restaurants.map((r) => (
             <div key={r.id} className="bg-white rounded-2xl border border-stone-line p-3.5 space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-bold text-sm truncate">
+                  <div className="font-bold text-sm [overflow-wrap:anywhere]">
                     {r.name}
                   </div>
                   <div className="text-[11px] text-ink-muted flex items-center gap-2 mt-0.5 flex-wrap">
@@ -239,8 +239,8 @@ export function ExplorePanel({ profile, onCartChange, onExploreMenu }: Props) {
                     className="flex items-center justify-between gap-2 bg-cream rounded-xl px-2.5 py-2"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">{d.name}</div>
-                      <div className="text-[10px] text-ink-muted font-mono flex items-center gap-1.5">
+                      <div className="text-xs font-semibold [overflow-wrap:anywhere]">{d.name}</div>
+                      <div className="text-[10px] text-ink-muted font-mono flex items-center gap-1.5 flex-wrap">
                         <span>₹{d.price}</span>
                         <span>· {d.eta_minutes}m</span>
                         {d.spice_level >= 3 && (

@@ -93,9 +93,9 @@ export function OrdersPanel({ orders, preferences, onOrdersChange }: Props) {
 
           return (
             <div key={order.order_id} className="bg-white rounded-2xl border border-stone-line p-4 space-y-3">
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <div className="font-mono text-xs font-bold text-ink flex items-center gap-1.5">
+                  <div className="font-mono text-xs font-bold text-ink flex flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
                     {order.order_id}
                     {isActive && (
                       <span className="inline-flex items-center gap-1 font-sans text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cardamom-soft text-cardamom">
@@ -134,7 +134,7 @@ export function OrdersPanel({ orders, preferences, onOrdersChange }: Props) {
 
               <div className="text-xs space-y-1 text-ink-muted">
                 {order.items.map((it) => (
-                  <div key={it.dish_id} className="flex justify-between">
+                  <div key={it.dish_id} className="flex justify-between gap-2">
                     <span>{it.quantity}× {it.dish_name}</span>
                     <span className="font-mono">₹{it.line_total}</span>
                   </div>
@@ -149,7 +149,7 @@ export function OrdersPanel({ orders, preferences, onOrdersChange }: Props) {
                 {order.timeline.map((ev, i) => (
                   <div key={i} className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] font-semibold text-ink">{ev.status}</span>
-                    <span className="truncate flex-1">{ev.note}</span>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{ev.note}</span>
                     <span className="font-mono text-[10px]">
                       {new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </span>
