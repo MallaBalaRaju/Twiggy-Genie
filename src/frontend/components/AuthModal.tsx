@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Flame, ShieldCheck, Sparkles } from 'lucide-react';
 import { api, setStoredToken, type UserProfile } from '../api';
+import { normalizeBudgetDraft, validateBudgetDraft } from './budgetInput';
 
 const CITIES = ['Bengaluru', 'Chennai', 'Delhi', 'Hyderabad', 'Mumbai', 'Pune'];
 const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'] as const;
@@ -19,7 +20,7 @@ export function AuthModal({ onAuthenticated }: Props) {
   const [address, setAddress] = useState('Indiranagar, Bengaluru');
   const [diet, setDiet] = useState<(typeof DIETS)[number]>('veg');
   const [allergens, setAllergens] = useState<string[]>(['peanut']);
-  const [budget, setBudget] = useState(500);
+  const [budgetDraft, setBudgetDraft] = useState('500');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,6 +31,15 @@ export function AuthModal({ onAuthenticated }: Props) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    let numericBudget = 500;
+    if (mode === 'signup' || mode === 'demo') {
+      const parsedBudget = validateBudgetDraft(budgetDraft);
+      if ('error' in parsedBudget) {
+        setError(parsedBudget.error);
+        return;
+      }
+      numericBudget = parsedBudget.value;
+    }
     setLoading(true);
     try {
       if (mode === 'login') {
@@ -45,7 +55,7 @@ export function AuthModal({ onAuthenticated }: Props) {
           address: address || `${city} City Center`,
           diet,
           allergens,
-          default_budget: Number(budget) || 500,
+          default_budget: numericBudget,
         });
         setStoredToken(res.token);
         onAuthenticated(res.user);
@@ -54,7 +64,7 @@ export function AuthModal({ onAuthenticated }: Props) {
           city,
           diet,
           allergens,
-          budget: Number(budget) || 500,
+          budget: numericBudget,
         });
         setStoredToken(res.token);
         const me = await api.me();
@@ -193,13 +203,20 @@ export function AuthModal({ onAuthenticated }: Props) {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">Default Budget (₹)</label>
+                    <label htmlFor="auth-default-budget" className="block text-xs font-semibold text-ink-muted mb-1">
+                      Default Budget (₹)
+                    </label>
                     <input
-                      type="number"
-                      min={50}
-                      max={50000}
-                      value={budget}
-                      onChange={(e) => setBudget(Number(e.target.value))}
+                      id="auth-default-budget"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      value={budgetDraft}
+                      onChange={(e) => {
+                        setBudgetDraft(normalizeBudgetDraft(e.target.value));
+                        if (error) setError(null);
+                      }}
+                      placeholder="500"
                       className="w-full px-3 py-2.5 text-sm font-mono rounded-xl border border-stone-line focus:outline-none focus:ring-2 focus:ring-spice/30 focus:border-spice"
                     />
                   </div>

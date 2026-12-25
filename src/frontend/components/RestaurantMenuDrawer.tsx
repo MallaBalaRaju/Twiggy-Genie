@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Clock,
   Flame,
+  Minus,
   Plus,
   Search,
   ShieldAlert,
@@ -19,17 +20,19 @@ import {
   type RestaurantSearchItem,
   type UserProfile,
 } from '../api';
+import { DEFAULT_MAX_ITEM_QUANTITY } from '../../shared/constants';
 
 const PAGE_SIZE = 10;
 
 interface Props {
   restaurantId: string;
   profile: UserProfile;
+  cart: CartView | null;
   onClose: () => void;
   onCartChange: (cart: CartView) => void;
 }
 
-export function RestaurantMenuDrawer({ restaurantId, profile, onClose, onCartChange }: Props) {
+export function RestaurantMenuDrawer({ restaurantId, profile, cart, onClose, onCartChange }: Props) {
   const [restaurant, setRestaurant] = useState<RestaurantSearchItem | null>(null);
   const [dishes, setDishes] = useState<RestaurantSearchItem['sample_dishes']>([]);
   const [totalDishes, setTotalDishes] = useState(0);
@@ -39,10 +42,18 @@ export function RestaurantMenuDrawer({ restaurantId, profile, onClose, onCartCha
   const [searchText, setSearchText] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
   const [loading, setLoading] = useState(true);
-  const [addingDishId, setAddingDishId] = useState<string | null>(null);
-  const [addedDishId, setAddedDishId] = useState<string | null>(null);
+  const [busyDishId, setBusyDishId] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
   const [conflict, setConflict] = useState<{ dishId: string; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const qtyByDishId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of cart?.items ?? []) {
+      map.set(item.dish_id, item.quantity);
+    }
+    return map;
+  }, [cart]);
 
   useEffect(() => {
     setOffset(0);
@@ -90,16 +101,14 @@ export function RestaurantMenuDrawer({ restaurantId, profile, onClose, onCartCha
   }, [restaurantId, activeQuery, offset, profile.diet, profile.allergens.join(',')]);
 
   async function handleAdd(dishId: string, replaceCart = false) {
-    setAddingDishId(dishId);
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    setBusyDishId(dishId);
     setError(null);
     setConflict(null);
     try {
       const updated = await api.addToCart(dishId, 1, replaceCart);
       onCartChange(updated);
-      setAddedDishId(dishId);
-      setTimeout(() => {
-        setAddedDishId((cur) => (cur === dishId ? null : cur));
-      }, 1500);
     } catch (err) {
       if (err instanceof ApiClientError && err.code === 'CART_RESTAURANT_CONFLICT') {
         setConflict({ dishId, message: err.message });
@@ -107,7 +116,28 @@ export function RestaurantMenuDrawer({ restaurantId, profile, onClose, onCartCha
         setError(err instanceof Error ? err.message : 'Could not add dish to cart.');
       }
     } finally {
-      setAddingDishId(null);
+      inFlightRef.current = false;
+      setBusyDishId(null);
+    }
+  }
+
+  async function handleSetQty(dishId: string, nextQty: number) {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    setBusyDishId(dishId);
+    setError(null);
+    setConflict(null);
+    try {
+      const updated =
+        nextQty <= 0
+          ? await api.removeCartItem(dishId)
+          : await api.updateCartItem(dishId, nextQty);
+      onCartChange(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update cart quantity.');
+    } finally {
+      inFlightRef.current = false;
+      setBusyDishId(null);
     }
   }
 
@@ -268,9 +298,10 @@ export function RestaurantMenuDrawer({ restaurantId, profile, onClose, onCartCha
             </div>
           ) : (
             dishes.map((d) => {
-              const isAdding = addingDishId === d.id;
-              const isAdded = addedDishId === d.id;
+              const qty = qtyByDishId.get(d.id) ?? 0;
+              const isMutating = busyDishId !== null;
               const isClosed = restaurant ? !restaurant.is_open : false;
+              const atMaxQty = qty >= DEFAULT_MAX_ITEM_QUANTITY;
               return (
                 <div
                   key={d.id}
@@ -313,24 +344,68 @@ export function RestaurantMenuDrawer({ restaurantId, profile, onClose, onCartCha
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={isClosed || isAdding}
-                    onClick={() => handleAdd(d.id)}
-                    className={`px-3 py-2 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spice/40 ${
-                      isAdded
-                        ? 'bg-cardamom text-white'
-                        : isClosed
+                  {qty > 0 ? (
+                    <div
+                      className={`inline-flex items-center rounded-xl border shrink-0 overflow-hidden transition-colors ${
+                        isClosed
+                          ? 'bg-cream border-stone-line text-ink-muted'
+                          : 'bg-spice-soft border-spice/40 text-spice-dark'
+                      }`}
+                      role="group"
+                      aria-label={`Quantity controls for ${d.name}`}
+                    >
+                      <button
+                        type="button"
+                        disabled={isClosed || isMutating}
+                        onClick={() => handleSetQty(d.id, qty - 1)}
+                        aria-label={
+                          qty === 1
+                            ? `Remove ${d.name} from cart`
+                            : `Decrease quantity of ${d.name}`
+                        }
+                        className="px-2.5 py-2 hover:bg-spice/15 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-spice/50"
+                      >
+                        <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <span
+                        aria-live="polite"
+                        aria-label={`${d.name} quantity ${qty}`}
+                        className="min-w-[1.75rem] text-center font-mono text-xs font-bold text-ink select-none"
+                      >
+                        {qty}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isClosed || isMutating || atMaxQty}
+                        onClick={() => handleSetQty(d.id, qty + 1)}
+                        aria-label={`Increase quantity of ${d.name}`}
+                        title={atMaxQty ? `Max ${DEFAULT_MAX_ITEM_QUANTITY} per item` : undefined}
+                        className="px-2.5 py-2 hover:bg-spice/15 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-spice/50"
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isClosed || isMutating}
+                      onClick={() => handleAdd(d.id)}
+                      aria-label={`Add ${d.name} to cart`}
+                      className={`px-3 py-2 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spice/40 ${
+                        isClosed
                           ? 'bg-cream text-ink-muted border border-stone-line cursor-not-allowed'
-                          : 'bg-spice hover:bg-spice-dark text-white'
-                    }`}
-                  >
-                    {isAdded ? 'Added' : isAdding ? 'Adding...' : (
-                      <>
-                        <Plus className="w-3.5 h-3.5" /> Add
-                      </>
-                    )}
-                  </button>
+                          : 'bg-spice hover:bg-spice-dark text-white disabled:opacity-60'
+                      }`}
+                    >
+                      {busyDishId === d.id ? (
+                        'Adding...'
+                      ) : (
+                        <>
+                          <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Add
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               );
             })

@@ -133,7 +133,7 @@ Captured via isolated headless Playwright Chromium against `http://localhost:300
 
 ```bash
 npm run typecheck     # Client + server TypeScript strict check
-npm test              # 56 automated tests (11 files: auth, commerce, confirmation, injection, MCP, orchestrator, 429/tokens, security hardening, eval assertions, allergen wording guard, UI cards/dedup/cart/trace)
+npm test              # 63 automated tests (12 files: auth, commerce, confirmation, injection, MCP, orchestrator, 429/tokens, security hardening, eval assertions, allergen wording guard, UI cards/dedup/cart/trace, menu stepper/profile/budget regression)
 npm run build         # Production Vite SPA + compiled Express server
 npm run smoke:mcp     # Live HTTP MCP client end-to-end smoke test
 npm run eval          # M6 live-LLM eval against all 40 official intents (supports --ids=... --out=... --resume)
@@ -150,7 +150,7 @@ npm run eval          # M6 live-LLM eval against all 40 official intents (suppor
   - **Security hardening** ([docs/SECURITY_REVIEW.md](./docs/SECURITY_REVIEW.md)): explicit `CORS_ORIGIN` allowlist (no wildcard/reflected credentials in production), SPA-compatible Helmet CSP (`object-src 'none'`, `frame-ancestors 'none'`), `256kb` JSON limit, auth brute-force limiter (`20/min`), SSE per-user cap (`10`), sentence-level prompt-injection scrubbing, sanitized chat `tool_trace`, secret-free error logs.
   - React/Vite Genie UI (preserved **light** cream/white/burnt-orange/charcoal palette; clean header with **`Simulated`** badge and no provider/model label): Quick Sandbox/Auth, Profile Drawer, **Chats dropdown switcher**, **IST time-of-day starter suggestions** (zero external APIs), **English & Hinglish chat support**, human-readable streaming progress labels, concise chat prose (duplicate restaurant tables and bullet lists stripped when cards render), customer-clean `RestaurantCards` (no raw `R001`/`D0001` IDs, original cuisine icons, price tier `₹–₹₹₹`, rating, ETA, distance, deduplicated `unlisted:` allergen badges, explicit *"kitchen cross-contact is not tracked"* caveat, `Description filtered` badge), optional **`Eval Trace`** toggle (OFF by default; sanitized name/status/latency only), paginated `RestaurantMenuDrawer`, actionable **empty Cart state** with profile filters & budget remaining, G3 SSE Order Tracker, G2 Order Memory, paginated Explore tab.
   - **Deterministic allergen-overclaim wording guard** ([src/shared/safetyCopy.ts](./src/shared/safetyCopy.ts)): applied both server-side (fresh replies + persisted `chat_messages`) and client-side (`MarkdownMessage` for live streams + saved history) so phrases like *"all safe from peanuts"* are deterministically rewritten to dataset-accurate wording with *"Kitchen cross-contact is not tracked."*
-  - Automated test suite: **11 test files, 56/56 tests passing**
+  - Automated test suite: **12 test files, 63/63 tests passing**
   - **5 real sandbox UI screenshots** captured & visually verified (`0` console/network errors; `0` overflow at `1440×900`, `768×1024`, `390×844`)
 - **In Progress / Pending User Input:**
   - Public cloud deployment (see [docs/DEPLOYMENT_AND_PUBLISH.md](./docs/DEPLOYMENT_AND_PUBLISH.md) for Railway Free + `/data` volume assessment & exact steps) — awaiting user approval

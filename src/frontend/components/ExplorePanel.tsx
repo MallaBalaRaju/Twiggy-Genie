@@ -18,6 +18,7 @@ import {
   type RestaurantSearchItem,
   type UserProfile,
 } from '../api';
+import { normalizeBudgetDraft, validateOptionalMaxPriceDraft } from './budgetInput';
 
 const PAGE_SIZE = 8;
 
@@ -42,13 +43,18 @@ export function ExplorePanel({ profile, onCartChange, onExploreMenu }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   async function load(nextOffset = offset) {
+    const parsedMaxPrice = validateOptionalMaxPriceDraft(maxPrice);
+    if ('error' in parsedMaxPrice) {
+      setError(parsedMaxPrice.error);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const res = await api.searchRestaurants({
         city: profile.city,
         query: query || undefined,
-        max_price: maxPrice ? Number(maxPrice) : undefined,
+        max_price: parsedMaxPrice.value,
         min_spice: minSpice ? Number(minSpice) : undefined,
         max_eta_minutes: maxEta ? Number(maxEta) : undefined,
         limit: PAGE_SIZE,
@@ -114,12 +120,17 @@ export function ExplorePanel({ profile, onCartChange, onExploreMenu }: Props) {
         </div>
         <div className="grid grid-cols-3 gap-2">
           <input
-            type="number"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
             value={maxPrice}
-            onChange={(e) => setMaxPrice(e.target.value)}
+            onChange={(e) => {
+              setMaxPrice(normalizeBudgetDraft(e.target.value));
+              if (error) setError(null);
+            }}
             placeholder="Max ₹"
             aria-label="Maximum dish price"
-            className="px-2.5 py-1.5 text-[11px] font-mono rounded-lg border border-stone-line"
+            className="px-2.5 py-1.5 text-[11px] font-mono rounded-lg border border-stone-line focus:outline-none focus:ring-2 focus:ring-spice/30"
           />
           <select
             value={minSpice}

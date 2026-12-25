@@ -696,6 +696,7 @@ export function App() {
         <RestaurantMenuDrawer
           restaurantId={menuRestaurantId}
           profile={profile}
+          cart={cart}
           onClose={() => setMenuRestaurantId(null)}
           onCartChange={(c) => {
             setCart(c);

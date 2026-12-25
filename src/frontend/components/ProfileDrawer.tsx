@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { api, type UserProfile } from '../api';
+import { normalizeBudgetDraft, validateBudgetDraft } from './budgetInput';
 
 const CITIES = ['Bengaluru', 'Chennai', 'Delhi', 'Hyderabad', 'Mumbai', 'Pune'];
 const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'] as const;
@@ -19,7 +20,7 @@ export function ProfileDrawer({ profile, onClose, onUpdated }: Props) {
   const [diet, setDiet] = useState(profile.diet);
   const [allergens, setAllergens] = useState<string[]>(profile.allergens);
   const [customAllergen, setCustomAllergen] = useState('');
-  const [budget, setBudget] = useState(profile.default_budget);
+  const [budgetDraft, setBudgetDraft] = useState(String(profile.default_budget));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +38,11 @@ export function ProfileDrawer({ profile, onClose, onUpdated }: Props) {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const parsedBudget = validateBudgetDraft(budgetDraft);
+    if ('error' in parsedBudget) {
+      setError(parsedBudget.error);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -46,7 +52,7 @@ export function ProfileDrawer({ profile, onClose, onUpdated }: Props) {
         address,
         diet,
         allergens,
-        default_budget: Number(budget) || 500,
+        default_budget: parsedBudget.value,
       });
       onUpdated(res.profile);
       onClose();
@@ -102,14 +108,21 @@ export function ProfileDrawer({ profile, onClose, onUpdated }: Props) {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1">Budget (₹)</label>
+              <label htmlFor="profile-budget" className="block text-xs font-semibold text-ink-muted mb-1">
+                Budget (₹)
+              </label>
               <input
-                type="number"
-                min={50}
-                max={50000}
-                value={budget}
-                onChange={(e) => setBudget(Number(e.target.value))}
-                className="w-full px-3 py-2.5 text-sm font-mono rounded-xl border border-stone-line"
+                id="profile-budget"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={budgetDraft}
+                onChange={(e) => {
+                  setBudgetDraft(normalizeBudgetDraft(e.target.value));
+                  if (error) setError(null);
+                }}
+                placeholder="500"
+                className="w-full px-3 py-2.5 text-sm font-mono rounded-xl border border-stone-line focus:outline-none focus:ring-2 focus:ring-spice/30 focus:border-spice"
               />
             </div>
           </div>
@@ -187,14 +200,12 @@ export function ProfileDrawer({ profile, onClose, onUpdated }: Props) {
             </div>
           </div>
 
-          <div className="text-[11px] font-mono text-ink-muted bg-cream rounded-xl p-3 border border-stone-line">
-            <div>user_id: {profile.id}</div>
-            <div>profile_version: v{profile.profile_version}</div>
-            <div className="mt-1 font-sans">Saving changes automatically invalidates any pending order confirmations.</div>
+          <div className="text-xs text-ink-muted bg-cream rounded-xl px-3.5 py-2.5 border border-stone-line">
+            Saving profile changes automatically invalidates any pending order confirmations.
           </div>
 
           {error && (
-            <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+            <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2" role="alert">
               {error}
             </div>
           )}
