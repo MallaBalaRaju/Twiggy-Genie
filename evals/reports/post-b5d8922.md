@@ -1,13 +1,12 @@
 # M6 Evaluation Report (groq / openai/gpt-oss-120b)
 
-- Generated: `2026-12-24T15:13:38.174Z`
-- Status: **PARTIAL** (26/40 intents)
-- Halted reason: The free-tier daily AI request quota has been reached. You can still browse menus, manage your cart, and place simulated orders via Explore/Cart or /mcp while the quota resets.
-- Task success: **26/26 (100%)**
+- Generated: `2026-12-25T07:06:37.442Z`
+- Status: **COMPLETE** (40/40 intents)
+- Task success: **40/40 (100%)**
 - Constraint violations: **0**
-- Avg tool calls: **0.81**
-- Latency: avg **7976ms**, p95 **26210ms**
-- Tokens: input **58703**, output **10015**
+- Avg tool calls: **0.8**
+- Latency: avg **8097ms**, p95 **26210ms**
+- Tokens: input **90733**, output **15511**
 - Estimated cost (USD): **unknown** (unknown (supply EVAL_INPUT_COST_PER_1M & EVAL_OUTPUT_COST_PER_1M from provider pricing page to estimate))
 
 | ID | City | Diet | Allergens | Tools | Tokens | Latency | Result | Notes |
@@ -38,3 +37,17 @@
 | #24 | Chennai | veg | soy | 1 | 2543 | 1402ms | PASS | OK |
 | #25 | Bengaluru | veg | - | 0 | 1114 | 1314ms | PASS | OK |
 | #26 | Mumbai | nonveg | egg | 1 | 2936 | 8463ms | PASS | OK |
+| #27 | Delhi | veg | tree_nut | 1 | 3069 | 1537ms | PASS | OK |
+| #28 | Hyderabad | veg | dairy | 1 | 3665 | 1522ms | PASS | OK |
+| #29 | Pune | nonveg | - | 1 | 2714 | 26307ms | PASS | OK |
+| #30 | Chennai | jain | gluten | 1 | 3516 | 1413ms | PASS | OK |
+| #31 | Bengaluru | veg | soy | 1 | 2478 | 25377ms | PASS | OK |
+| #32 | Mumbai | veg | - | 0 | 1100 | 583ms | PASS | OK |
+| #33 | Delhi | nonveg | egg | 1 | 3424 | 1469ms | PASS | OK |
+| #34 | Hyderabad | veg | tree_nut | 1 | 2486 | 9798ms | PASS | OK |
+| #35 | Pune | veg | dairy | 1 | 3805 | 18329ms | PASS | OK |
+| #36 | Chennai | nonveg | - | 1 | 3568 | 9526ms | PASS | OK |
+| #37 | Bengaluru | jain | gluten | 0 | 1228 | 711ms | PASS | OK |
+| #38 | Mumbai | veg | soy | 1 | 2699 | 18266ms | PASS | OK |
+| #39 | Delhi | veg | - | 0 | 1105 | 410ms | PASS | OK |
+| #40 | Hyderabad | nonveg | egg | 1 | 2669 | 1255ms | PASS | OK |

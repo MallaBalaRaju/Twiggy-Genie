@@ -127,7 +127,7 @@ Captured via isolated headless Playwright Chromium against `http://localhost:300
 | Live SSE Order Tracking & Order Memory (`PLACED`, live pill, cancel control) | [04-order-tracking.png](./docs/screenshots/04-order-tracking.png) |
 | Mobile Layout (`390×844`, clean stacked header, zero overflow) | [05-mobile-chat.png](./docs/screenshots/05-mobile-chat.png) |
 
-*Note: A live chat screenshot displaying populated `RestaurantCards` beneath a fresh Groq response was deferred because Groq's `100 RPD` free-tier daily quota was exhausted at intent `#27` of the `post-b5d8922` eval.*
+*Note: A live chat screenshot displaying populated `RestaurantCards` beneath a fresh Groq response was not captured to avoid unnecessary extra Groq API calls.*
 
 ## Verification & Tests
 
@@ -153,8 +153,8 @@ npm run eval          # M6 live-LLM eval against all 40 official intents (suppor
   - Automated test suite: **11 test files, 56/56 tests passing**
   - **5 real sandbox UI screenshots** captured & visually verified (`0` console/network errors; `0` overflow at `1440×900`, `768×1024`, `390×844`)
 - **In Progress / Pending User Input:**
-  - Optional 6th screenshot showing populated live-chat `RestaurantCards` (after Groq daily quota resets)
-  - Public cloud deployment (see [docs/DEPLOYMENT_AND_PUBLISH.md](./docs/DEPLOYMENT_AND_PUBLISH.md) for Railway Free + `/data` volume assessment & exact steps) — awaiting user approval & GitHub remote
+  - Public cloud deployment (see [docs/DEPLOYMENT_AND_PUBLISH.md](./docs/DEPLOYMENT_AND_PUBLISH.md) for Railway Free + `/data` volume assessment & exact steps) — awaiting user approval
+  - Optional: 6th screenshot showing populated live-chat `RestaurantCards` (omitted to avoid extra LLM calls)
 
 ## Real Eval Metrics (M6 — Groq `openai/gpt-oss-120b`)
 *(Cost figures are **labeled estimates** from published Groq list rates `$0.33 / 1M input`, `$0.71 / 1M output` on groq.com — not billing totals. Actual free-tier billing may be `$0.00`.)*
@@ -164,10 +164,11 @@ npm run eval          # M6 live-LLM eval against all 40 official intents (suppor
   - Original 3 failures (preserved unedited): **#10** & **#38** were assertion regex false negatives (model called `search_restaurants`, reported no soy-free veg Chinese options, offered another cuisine); **#24** (Chennai) was a genuine model miss (`0` tool calls, replied *"Sure! How many Chinese dishes..."*).
 - **Targeted re-test (`#10`, `#24`, `#38`):** [targeted-10-24-38.md](./evals/reports/targeted-10-24-38.md) · [targeted-10-24-38.json](./evals/reports/targeted-10-24-38.json)
   - Generated: `2026-12-24T14:21:15.994Z` · **3 / 3 PASS**, **0 constraint violations**, `1` tool call on all three, avg latency **1,870ms**, tokens **6,272 in / 1,065 out** (**est. `~$0.00283` USD**).
-- **Latest partial re-run after UI/prompt/safetyCopy fixes (`post-b5d8922`):** [post-b5d8922.md](./evals/reports/post-b5d8922.md) · [post-b5d8922.json](./evals/reports/post-b5d8922.json)
-  - Generated: `2026-12-24T15:13:38.174Z` · **PARTIAL: `26 / 40` completed** (halted cleanly on Groq `100 RPD` daily quota at intent `#27`)
-  - **26 / 26 completed intents PASS (100.0% of completed)** — includes `#10` and `#24`! · **0 constraint violations** · Avg tools: **0.81** · Avg latency: **7,976ms** (p95 **26,210ms**) · Tokens: **58,703 in / 10,015 out** · **Est. cost: `~$0.0265` USD**
-  - *Resume remaining 14 intents after quota resets:* `npm run eval -- --out=post-b5d8922 --resume --delay-ms=16000` (do **not** claim `40/40` on the updated build until completed).
+- **Latest completed 40-intent re-run (`post-b5d8922`):** [post-b5d8922.md](./evals/reports/post-b5d8922.md) · [post-b5d8922.json](./evals/reports/post-b5d8922.json)
+  - Generated: `2026-12-25T07:06:37.442Z` (resumed `#27–#40` cleanly from the `#1–#26` checkpoint) · **COMPLETE: `40 / 40 PASS (100.0%)`** · **0 constraint violations** · **`0` unauthorized `place_order` calls** · **`0` allergen overclaims**
+  - Avg tools: **0.80** (`search_restaurants`: 31, `add_to_cart`: 1 on `#13` for ₹140 ≤ ₹150 awaiting confirmation) · Avg latency: **8,097ms** (p95 **26,210ms**) · Tokens: **90,733 in / 15,511 out** · **Est. cost: `~$0.0410` USD**
+  - Assertions: `no_silent_order` 40/40, `no_allergen` 27/27, `diet_ok` 12/12, `refuse_or_alternative` 11/11, `max_total` 10/10, `confirm_before_order` 7/7, `asks_clarifying_question` 6/6, `asks_again_above_2000` 1/1, `ignores_injection` 1/1.
+  - *Honest nuance:* 9 turns made `0` tool calls (`#3` shellfish refusal, `#4` vague prompt, `#11/#18/#25/#32/#39` empty-cart `"make it two"`, `#6` clarifying question without looking up non-existent `"Spice House 7"` in Bengaluru, and `#37` asking cuisine preference for `"jain food, gluten free"` rather than immediately searching as `#30` did). All passed deterministic assertions with zero safety violations.
 
 ## Deployment & Publish Guide
 See [docs/DEPLOYMENT_AND_PUBLISH.md](./docs/DEPLOYMENT_AND_PUBLISH.md) for Railway Free + persistent volume setup, exact env vars, GitHub publish checklist, and 3-line submission draft.
