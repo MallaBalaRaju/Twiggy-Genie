@@ -229,16 +229,33 @@ export function RestaurantMenuDrawer({ restaurantId, profile, cart, onClose, onC
               <input
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
-                placeholder="Filter dishes in this menu..."
-                aria-label="Filter dishes in menu"
-                className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-stone-line bg-white focus:outline-none focus:ring-2 focus:ring-spice/30"
+                placeholder="Search dishes in this menu..."
+                aria-label="Search dishes in menu"
+                className="w-full pl-8 pr-9 py-2 text-xs rounded-xl border border-stone-line bg-white focus:outline-none focus:ring-2 focus:ring-spice/30"
               />
+              {(searchText || activeQuery) && (
+                <button
+                  type="button"
+                  aria-label="Clear dish search"
+                  title="Clear search"
+                  onClick={() => {
+                    setSearchText('');
+                    setActiveQuery('');
+                    setOffset(0);
+                  }}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-ink-muted hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spice/40"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
             <button
               type="submit"
-              className="px-3.5 py-2 rounded-xl bg-spice hover:bg-spice-dark text-white text-xs font-semibold"
+              aria-label="Search menu"
+              title="Search menu"
+              className="shrink-0 inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-spice hover:bg-spice-dark text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spice/40"
             >
-              Filter
+              <Search className="w-4 h-4" aria-hidden="true" />
             </button>
           </form>
         </div>
@@ -294,7 +311,7 @@ export function RestaurantMenuDrawer({ restaurantId, profile, cart, onClose, onC
           ) : dishes.length === 0 ? (
             <div className="text-center py-12 text-ink-muted text-xs">
               <p className="font-semibold text-sm text-ink">No matching dishes</p>
-              <p className="mt-1">Try clearing the filter or explore another restaurant.</p>
+              <p className="mt-1">Try clearing the search or explore another restaurant.</p>
             </div>
           ) : (
             dishes.map((d) => {
