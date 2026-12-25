@@ -264,7 +264,7 @@ export function AuthModal({ onAuthenticated }: Props) {
 
             {mode === 'demo' && (
               <p className="text-xs text-ink-muted bg-cream rounded-xl px-3.5 py-2.5 border border-stone-line">
-                Creates an isolated sandbox user via <code className="font-mono text-ink">POST /api/eval/token</code> — perfect for trying the app immediately in incognito.
+                Try the app instantly without creating an account. Your sandbox is separate from other users.
               </p>
             )}
 
