@@ -4,6 +4,14 @@ Simulated food-ordering platform built for **India AI Open Round 2 — AI Engine
 
 > **Disclaimer:** All restaurants, dishes, prices, ETAs, orders, and lifecycle updates are **simulated** using the official `twiggy_genie_v1` dataset. There are no real restaurant or payment integrations.
 
+## Live Demo
+
+- **Web app:** [https://13.232.255.233/](https://13.232.255.233/)
+- **Remote MCP:** [https://13.232.255.233/mcp](https://13.232.255.233/mcp) (bearer token required)
+- **Health:** [https://13.232.255.233/api/health](https://13.232.255.233/api/health)
+
+Deployed on AWS EC2 (Mumbai). Verified HTTPS, live AI chat, all ten MCP tools, SQLite persistence after service restart, and TLS renewal simulation on December 25, 2026.
+
 ## Architecture Overview
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full Mermaid diagrams, ER schema, confirmation state machine, guardrails, and trade-offs.
@@ -152,8 +160,8 @@ npm run eval          # M6 live-LLM eval against all 40 official intents (suppor
   - **Deterministic allergen-overclaim wording guard** ([src/shared/safetyCopy.ts](./src/shared/safetyCopy.ts)): applied both server-side (fresh replies + persisted `chat_messages`) and client-side (`MarkdownMessage` for live streams + saved history) so phrases like *"all safe from peanuts"* are deterministically rewritten to dataset-accurate wording with *"Kitchen cross-contact is not tracked."*
   - Automated test suite: **12 test files, 63/63 tests passing**
   - **5 real sandbox UI screenshots** captured & visually verified (`0` console/network errors; `0` overflow at `1440×900`, `768×1024`, `390×844`)
-- **In Progress / Pending User Input:**
-  - Public cloud deployment (see [docs/DEPLOYMENT_AND_PUBLISH.md](./docs/DEPLOYMENT_AND_PUBLISH.md) for Railway Free + `/data` volume assessment & exact steps) — awaiting user approval
+- **Live deployment and optional follow-up:**
+  - Public AWS EC2 deployment verified: [live app](https://13.232.255.233/) and [deployment guide](./docs/DEPLOYMENT_AND_PUBLISH.md).
   - Optional: 6th screenshot showing populated live-chat `RestaurantCards` (omitted to avoid extra LLM calls)
 
 ## Real Eval Metrics (M6 — Groq `openai/gpt-oss-120b`)
@@ -171,7 +179,7 @@ npm run eval          # M6 live-LLM eval against all 40 official intents (suppor
   - *Honest nuance:* 9 turns made `0` tool calls (`#3` shellfish refusal, `#4` vague prompt, `#11/#18/#25/#32/#39` empty-cart `"make it two"`, `#6` clarifying question without looking up non-existent `"Spice House 7"` in Bengaluru, and `#37` asking cuisine preference for `"jain food, gluten free"` rather than immediately searching as `#30` did). All passed deterministic assertions with zero safety violations.
 
 ## Deployment & Publish Guide
-See [docs/DEPLOYMENT_AND_PUBLISH.md](./docs/DEPLOYMENT_AND_PUBLISH.md) for Railway Free + persistent volume setup, exact env vars, GitHub publish checklist, and 3-line submission draft.
+See [docs/DEPLOYMENT_AND_PUBLISH.md](./docs/DEPLOYMENT_AND_PUBLISH.md) for the verified AWS EC2 deployment, persistent database, maintenance instructions, and submission description.
 
 ## AI Usage Log
 See [docs/AI_USAGE_LOG.md](./docs/AI_USAGE_LOG.md) for honest step-by-step attribution.
